@@ -84,7 +84,7 @@ Dates are stored in UTC. `timestamp` takes precedence over `upload_date`; the la
 
 - **Age (h):** hours from publication to panel generation, floored at zero for future dates.
 - **Speed:** views from the latest snapshot / `max(idade_h, 1)`; it's the average since publication, not the instantaneous speed.
-- **24h gain:** `(today's views − views from the previous snapshot) / days between snapshots`. With no snapshot today or no previous one, it's missing. Drops in the count are kept.
+- **24h gain:** `(today's views − views from the previous snapshot) × 24 / real hours between snapshots`. With no snapshot today or no previous one, it's missing. Drops in the count are kept.
 - **Multiplier:** views / subscribers. Missing or zero subscribers leave the metric missing.
 - **Score:** `z-score(speed within the niche) + ln(1 + multiplier)`. The z-score uses population standard deviation; with zero deviation or missing speed, it's zero. A missing multiplier contributes zero. The score can be negative. Under “All”, it uses the highest score among the video's niches; when a niche is selected, it uses that niche's score. Unavailable videos go to the end and are left out of statistics and highlights.
 

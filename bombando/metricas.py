@@ -108,6 +108,28 @@ def ritmo_agora(medidas):
     return None, None, None
 
 
+def medida_mais_nova(video):
+    """Medição com hora mais recente que a última foto (rodadas de 12h/19h), ou None.
+    No mesmo instante, a do detalhe vale mais que a da busca."""
+    validas = [m for m in video.get('medidas') or [] if numero(m.get('views')) is not None
+               and m['instante'] > (video.get('ultima_foto') or '')]
+    if not validas:
+        return None
+    return max(validas, key=lambda m: (m['instante'], m.get('origem') == 'detalhe'))
+
+
+def atualizar_com_medida(video):
+    """Views, velocidade e multiplicador pela medição mais nova, não pela foto da manhã."""
+    nova = medida_mais_nova(video)
+    if nova is None:
+        return
+    video['views'] = numero(nova['views'])
+    if video['idade_h'] is not None:
+        video['velocidade'] = video['views'] / max(video['idade_h'], 1)
+    inscritos = numero(nova.get('inscritos')) or video.get('inscritos')
+    video['multiplicador'] = video['views'] / inscritos if inscritos else video['multiplicador']
+
+
 def ultimas_24h(video, agora, janela_h=JANELA_RECENTES_H):
     """Ritmo e nota de um vídeo com menos de `janela_h` horas; None se não for dessa janela.
 
@@ -118,11 +140,10 @@ def ultimas_24h(video, agora, janela_h=JANELA_RECENTES_H):
         return None
     views = video['views'] if video['views'] is not None else numero(video.get('views_busca'))
     medidas = video.get('medidas') or []
-    ultimas = [m for m in medidas if numero(m.get('views')) is not None]
-    if ultimas:
-        recente = max(ultimas, key=lambda m: m['instante'])
-        if views is None or recente['instante'] > (video.get('ultima_foto') or ''):
-            views = recente['views']
+    if views is None and medidas:
+        nova = max((m for m in medidas if numero(m.get('views')) is not None),
+                   key=lambda m: (m['instante'], m.get('origem') == 'detalhe'), default=None)
+        views = nova['views'] if nova else None
     idade = video['idade_h']
     if idade is not None:
         if idade >= janela_h:
@@ -180,6 +201,7 @@ def montar(db, agora, config=None):
         if inscritos is None:
             inscritos = numero(base.get('inscritos'))
         video['inscritos'] = inscritos
+        atualizar_com_medida(video)
         video.update(detectar(video['titulo'], video.get('descricao'), (config or {}).get('pessoas')))
         video.update(classificar(video['views'], base.get('mediana_views'), inscritos,
                                 video['pessoa'], video['formato_convidado'], video['trecho_convidado']))

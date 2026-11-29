@@ -76,7 +76,7 @@ Datas são armazenadas em UTC. `timestamp` tem preferência sobre `upload_date`;
 
 - **Idade (h):** horas desde a publicação até a geração do painel, limitada a zero para datas futuras.
 - **Velocidade:** views da foto mais recente / `max(idade_h, 1)`; é a média desde a publicação, não a velocidade instantânea.
-- **Ganho 24h:** `(views de hoje − views da foto anterior) / dias entre fotos`. Sem foto de hoje ou sem anterior, fica ausente. Quedas de contagem são preservadas.
+- **Ganho 24h:** `(views de hoje − views da foto anterior) × 24 / horas reais entre as fotos`. Sem foto de hoje ou sem anterior, fica ausente. Quedas de contagem são preservadas.
 - **Multiplicador:** views / inscritos. Inscritos ausentes ou zero deixam a métrica ausente.
 - **Nota:** `z-score(velocidade dentro do nicho) + ln(1 + multiplicador)`. O z-score usa desvio padrão populacional; com desvio zero ou velocidade ausente, vale zero. Multiplicador ausente contribui zero. A nota pode ser negativa. Em “Todos”, usa a maior nota entre os nichos do vídeo; ao selecionar um nicho, usa a nota daquele nicho. Indisponíveis ficam no fim e não entram nas estatísticas nem nos destaques.
 

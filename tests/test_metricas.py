@@ -153,3 +153,29 @@ class EnxugarTest(unittest.TestCase):
         self.assertEqual(dados['destaques']['bolha'], ['grande'])
         self.assertEqual(dados['destaques']['quentes']['n'], ['reserva'])
         self.assertNotIn('descricao', dados['videos'][0])
+
+
+class MedidaMaisNovaTest(unittest.TestCase):
+    def test_rodada_das_19h_usa_views_da_medida_e_nao_da_foto_da_manha(self):
+        import tempfile
+        from pathlib import Path
+        from bombando.banco import abrir
+        from bombando.metricas import montar
+        with tempfile.TemporaryDirectory() as pasta:
+            db = abrir(Path(pasta) / 'b.db')
+            with db:
+                db.execute("INSERT INTO videos (id,titulo,descoberto,publicado) VALUES ('v1','T','2026-11-12T01:00:00+00:00','2026-11-12T00:00:00+00:00')")
+                db.execute("INSERT INTO nichos VALUES ('n')")
+                db.execute("INSERT INTO video_nichos VALUES ('v1','n')")
+                db.execute("INSERT INTO fotos (id,dia,views,inscritos,instante) VALUES ('v1','2026-11-12',1000,100,'2026-11-12T09:00:00+00:00')")
+                db.execute("INSERT INTO medidas VALUES ('v1','2026-11-12T09:00:00+00:00',1000,100,'detalhe')")
+                db.execute("INSERT INTO medidas VALUES ('v1','2026-11-12T22:00:00+00:00',9000,NULL,'busca')")
+                db.execute("INSERT INTO medidas VALUES ('v1','2026-11-12T22:00:00+00:00',10000,100,'detalhe')")
+            v = montar(db, datetime(2026, 11, 12, 22, tzinfo=timezone.utc))['videos'][0]
+            db.close()
+        self.assertEqual(v['views'], 10000)
+        self.assertAlmostEqual(v['velocidade'], 10000 / 22)
+        self.assertEqual(v['multiplicador'], 100)
+        r = ultimas_24h(v, datetime(2026, 11, 12, 22, tzinfo=timezone.utc))
+        self.assertEqual(r['views_48h'], 10000)
+        self.assertAlmostEqual(r['ritmo_agora'], 9000 / 13)
