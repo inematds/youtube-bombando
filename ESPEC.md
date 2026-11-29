@@ -1,5 +1,7 @@
 # youtube-bombando — especificação (v1.0.0)
 
+> **Atualização 1.8.1 (29/11/2026):** três rodadas por dia (06h, 12h, 19h). A foto continua única por dia (a primeira medição, agora com `instante`); vídeos de até 48 h são medidos de novo em toda rodada, na tabela `medidas` (teto `max_recentes_por_rodada`, intervalo `intervalo_recentes_h`). Contas de ganho e ritmo usam a hora real. Seção Bombando vai a 48 h com "views/h agora"; nota e inscritos em todos os itens; mínimos de views e inscritos no topo; painel enxuto (`painel_min_views`). Detalhes no README.
+
 Sistema local que descobre, todo dia, **quais assuntos e vídeos estão bombando no YouTube** em nichos escolhidos e mostra num **painel**.
 Dois fluxos:
 fluxo 1 = buscar vídeos recentes por nicho; fluxo 2 = registrar as views de cada vídeo por dia para ver quem cresce mais rápido.
@@ -34,7 +36,7 @@ fluxo 1 = buscar vídeos recentes por nicho; fluxo 2 = registrar as views de cad
 - `bombando/rodada.py` — orquestra: coleta → detalhe → métricas → painel. Lock com `fcntl.flock` em `dados/.lock` (não roda duas ao mesmo tempo). Log em `dados/logs/AAAA-MM-DD.log`. Saída final de uma linha: `rodada ok: N nichos, X novos, Y fotos, Z erros -> painel/index.html`. Código de saída ≠ 0 só se nenhum nicho deu certo.
   - Flags: `--so-painel` (regera sem coletar), `--fixtures DIR` (usa JSON de exemplo no lugar do yt-dlp, para teste), `--nicho NOME`.
 - Banco: `dados/bombando.db` (SQLite). `dados/` no `.gitignore` (menos um `.gitkeep`); `painel/` também no `.gitignore`.
-- `deploy/youtube-bombando.service` + `deploy/youtube-bombando.timer` (systemd **--user**): roda `rodada.py` **uma vez por dia às 07:15**, `Persistent=true`, `TimeoutStartSec=45min`, `MemoryMax=1G`, `Nice=10`.
+- `deploy/youtube-bombando.service` + `deploy/youtube-bombando.timer` (systemd **--user**): roda `rodada.py` **três vezes por dia, às 06:00, 12:00 e 19:00** (desde 1.8.1; antes 07:15), `Persistent=true`, `TimeoutStartSec=90min`, `MemoryMax=1G`, `Nice=10`.
 - `deploy/youtube-bombando-painel.service` (systemd --user): `python3 -m http.server 8795 --bind 0.0.0.0 --directory <repo>/painel`.
 - `deploy/instalar.sh` — copia as units para `~/.config/systemd/user/`, `daemon-reload`, `enable --now` do timer e do painel. Idempotente.
 - `tests/test_metricas.py` + `tests/test_rodada_fixtures.py` (unittest): métricas com números conhecidos; rodada inteira com `--fixtures` gera `painel/index.html` contendo os títulos esperados e um `<svg` de sparkline; vídeo indisponível não quebra.

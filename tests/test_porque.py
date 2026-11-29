@@ -154,7 +154,7 @@ class CanaisIntegracaoTest(unittest.TestCase):
         with patch('bombando.rodada.descobrir',side_effect=AssertionError('descoberta proibida')), patch('bombando.rodada.acompanhar',side_effect=AssertionError('foto proibida')):
             self.assertEqual(self.rodar()[0],0)
         depois=self.dados()
-        self.assertEqual([v['fotos'] for v in antes['videos']],[v['fotos'] for v in depois['videos']])
+        self.assertEqual([v['pontos'] for v in antes['videos']],[v['pontos'] for v in depois['videos']])
         self.assertEqual(depois['rodada']['novos'],0)
         self.assertEqual(depois['rodada']['fotos'],0)
 

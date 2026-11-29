@@ -39,5 +39,14 @@ def abrir(caminho):
     if 'achado_24h' not in colunas:
         # Último instante em que a busca "enviados hoje" devolveu o vídeo.
         db.execute('ALTER TABLE videos ADD COLUMN achado_24h TEXT')
+    if 'instante' not in {r[1] for r in db.execute('PRAGMA table_info(fotos)')}:
+        # Hora real da foto; fotos antigas (NULL) foram tiradas às 07:15 de Brasília.
+        db.execute('ALTER TABLE fotos ADD COLUMN instante TEXT')
+    # Medições com hora, várias por dia, para ver o crescimento dos vídeos de até 48 h.
+    # origem: 'detalhe' (yt-dlp do vídeo) ou 'busca' (views da busca "enviados hoje").
+    db.execute('''CREATE TABLE IF NOT EXISTS medidas (
+        id TEXT REFERENCES videos(id), instante TEXT NOT NULL, views INTEGER,
+        inscritos INTEGER, origem TEXT NOT NULL, PRIMARY KEY (id, instante, origem)
+    )''')
     db.commit()
     return db

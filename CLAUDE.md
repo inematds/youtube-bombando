@@ -10,7 +10,7 @@ Comandos:
 - `python3 bombando/rodada.py --nicho 'claude code'`
 - `bash deploy/instalar.sh` (instala timer e servidor de usuário)
 
-Regras: Python padrão, sem pip, API ou chaves. Coleta exclusivamente por subprocesso yt-dlp com timeout e pausa configurável. Testes sempre offline com fixtures. Erro isolado não derruba a rodada. Não versionar banco, logs ou painel gerado. Respeitar lock, janela, teto e foto única diária. A coleta real e a instalação precisam estar no escopo autorizado da sessão.
+Regras: Python padrão, sem pip, API ou chaves. Coleta exclusivamente por subprocesso yt-dlp com timeout e pausa configurável. Testes sempre offline com fixtures. Erro isolado não derruba a rodada. Não versionar banco, logs ou painel gerado. Respeitar lock, janela, tetos e foto única diária (rodadas 06h/12h/19h; medições extras só em `medidas`, para vídeos de até 48 h). A coleta real e a instalação precisam estar no escopo autorizado da sessão.
 
 ## Self-learning
 

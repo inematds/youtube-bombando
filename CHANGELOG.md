@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.1 — 2026-11-29
+
+- Três rodadas por dia (06:00, 12:00 e 19:00). A foto continua única por dia; vídeos de até 48 h são medidos de novo em toda rodada (tabela `medidas`, teto `max_recentes_por_rodada` = 150, intervalo mínimo de 4 h). A busca “enviados hoje” também grava as views como medição.
+- Ganho 24 h, views/h recentes e gráfico usam a hora real das medições (fotos antigas valem 07:15).
+- “Bombando 48 h” (antes 24 h): views/h agora (entre as duas últimas medições), desde a publicação, ganho desde a medição anterior, nota e gráfico em cada cartão.
+- Inscritos do canal em todos os cartões e numa coluna ordenável; nota também em “Furaram a bolha”.
+- Mínimos de views e de inscritos no topo, valendo para todas as abas (substituem a caixa “Mais de 50 mil views”).
+- Painel enxuto: sem descrição nem SVG embutidos (o gráfico é desenhado no navegador) e sem vídeos indisponíveis, nunca medidos ou com menos de `painel_min_views` (1.000) fora da janela. Painel real foi de 8,4 MB para 1,3 MB.
+
 ## 1.7.1 — 2026-11-27
 
 - Abas no topo do painel: Bombando 24 h, 24 h completa, Bombando completo, Mais quentes, Já fiz, Ocultei e Dicas e configurações.

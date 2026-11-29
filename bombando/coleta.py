@@ -1,6 +1,8 @@
 """Descobre vídeos e preserva a associação com todos os nichos."""
 import re
 
+from .metricas import numero
+
 
 LIMITES = {'buscas': 'por_nicho_busca', 'buscas24h': 'por_nicho_24h'}
 
@@ -31,6 +33,10 @@ def descobrir(db, fonte, nichos, agora, registrar, tipo='buscas'):
                             db.execute('''UPDATE videos SET achado_24h=?,
                                 views_busca=COALESCE(?,views_busca) WHERE id=?''',
                                 (agora.isoformat(), video.get('view_count'), video['id']))
+                            if numero(video.get('view_count')) is not None:
+                                # Ponto de crescimento grátis: a própria busca traz as views.
+                                db.execute('INSERT OR IGNORE INTO medidas VALUES (?,?,?,?,?)',
+                                           (video['id'], agora.isoformat(), numero(video['view_count']), None, 'busca'))
                         db.execute('INSERT OR IGNORE INTO video_nichos VALUES (?,?)',
                                    (video['id'], nicho['nome']))
                 except (ValueError, TypeError, KeyError) as erro:

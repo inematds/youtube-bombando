@@ -283,7 +283,7 @@
 <section id="resumo" class="resumo"><div class="wrap">
   <span class="chip">In short</span>
   <p><strong>youtube-bombando</strong> is a small system that runs by itself on your computer every morning. It searches YouTube for the week's videos on the topics you choose, records each one's views for 7 days and builds a panel showing what is growing fastest. For each video, it compares the views with the channel's own usual numbers and tells you whether the signal comes from the <strong>content</strong>, from <strong>who posts</strong> (a big channel) or from <strong>who speaks</strong> (a guest). It's for people who make videos or want to start a channel. All it needs is Python and a free tool that reads YouTube; no key, no paid API.</p>
-  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="../assets/banner-grade-en.jpg" alt="The trending radar: hot topics, hottest per niche, growth chart, why it blew up, burst the bubble, every day at 7:15 AM" loading="lazy" style="width:100%;display:block"></figure>
+  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="../assets/banner-grade-en.jpg" alt="The trending radar: hot topics, hottest per niche, growth chart, why it blew up, burst the bubble, at 6 AM, noon and 7 PM" loading="lazy" style="width:100%;display:block"></figure>
 </div></section>
 
 <section id="video"><div class="wrap">
@@ -296,7 +296,7 @@
 <section id="painel"><div class="wrap">
   <span class="chip">The panel</span>
   <h2>What you see <span class="amb">every morning</span></h2>
-  <p class="sub">At 7:15 AM the collection finishes and the panel updates by itself. You pick the topic at the top and the order of the videos; each sort option is explained below the selector.</p>
+  <p class="sub">At 6 AM, noon and 7 PM, the collection runs and the panel updates itself. You choose the topic at the top, the order of the videos and the minimum views and subscribers; each sorting option is explained below the selector.</p>
   <div class="ex">
     <figure><img src="../assets/painel-topo.png" alt="Top of the panel: topic filter, sort by with explanation, and hot topics" loading="lazy"><figcaption><b>Hot topics.</b> The words that show up most in the titles of the fastest-growing videos. The bar shows the weight (views per hour added up).</figcaption></figure>
     <figure><img src="../assets/mais-quente.png" alt="Hottest video in each niche, with thumbnail, numbers and chart" loading="lazy"><figcaption><b>The hottest in each topic.</b> Thumbnail, views, age (time since it was published), views per hour, how far it beat the channel's usual numbers, and the growth chart.</figcaption></figure>
@@ -369,10 +369,10 @@
 
 <section id="fluxo"><div class="wrap">
   <span class="chip">How it works</span>
-  <h2>Every day at <span class="amb">7:15 AM</span></h2>
+  <h2>Every day at <span class="amb">6 AM, noon and 7 PM</span></h2>
   <div class="flow">
     <span>Week's search per topic</span><span class="arr">→</span>
-    <span>Views of each video (1 snapshot/day)</span><span class="arr">→</span>
+    <span>Views of each video (1 snapshot/day; up to 48 h, every run)</span><span class="arr">→</span>
     <span>Each channel's usual</span><span class="arr">→</span>
     <span>Metrics + why it blew up</span><span class="arr">→</span>
     <span>Panel</span>
@@ -440,7 +440,7 @@
 
   <div class="step"><div class="b">5</div><div>
     <h3>Leave it running every day (Linux)</h3>
-    <p>Installs the 7:15 AM schedule and the panel server as services for your user. Safe to run again. The computer must be on and you logged in; if it was off at 7:15, the collection runs as soon as you turn it on and log in. The panel is visible to other devices on your home network (port 8795).</p>
+    <p>Installs the 6 AM, noon and 7 PM schedules and the panel server as services for your user. You can safely run it again. The computer needs to be on and you need to be logged in; if it was off at one of these times, the collection runs as soon as you turn it on and log in. The panel is visible to other devices on your home network (port 8795).</p>
     <pre><span class="k">bash deploy/instalar.sh</span>
 <span class="k">systemctl --user list-timers youtube-bombando.timer</span></pre>
     <p class="mut" style="margin-top:8px">To check that the automatic collection ran: <code>journalctl --user -u youtube-bombando</code>. To turn everything off: <code>systemctl --user disable --now youtube-bombando.timer youtube-bombando-painel.service</code>.</p>

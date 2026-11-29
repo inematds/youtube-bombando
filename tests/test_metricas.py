@@ -1,8 +1,9 @@
 import math
 import unittest
 from datetime import datetime, timezone
-from bombando.metricas import bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente
-from bombando.painel import sparkline, crescimento, pontos_crescimento, idade_txt, curto, ORDENS
+from datetime import timedelta
+from bombando.metricas import bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente, ultimas_24h, ritmo_agora
+from bombando.painel import pontos_crescimento, idade_txt, curto, enxugar, ORDENS
 
 
 class MetricasTest(unittest.TestCase):
@@ -69,21 +70,12 @@ class MetricasTest(unittest.TestCase):
         self.assertNotIn('inteligentes ia', pesos)
         self.assertLessEqual(len(pesos), 15)
 
-    def test_sparkline_constante_unica_e_vazia(self):
-        self.assertIn('<svg', sparkline([dict(views=5)]))
-        self.assertIn('<polyline', sparkline([dict(views=5), dict(views=5)]))
-        self.assertNotIn('nan', sparkline([dict(views=0), dict(views=0)]))
-        self.assertIn('Sem histórico', sparkline([]))
-
     def test_crescimento_comeca_na_publicacao(self):
         fotos = [dict(dia='2026-11-11', views=100), dict(dia='2026-11-12', views=400)]
         pontos = pontos_crescimento(fotos, 30, self.agora)
         self.assertEqual([(round(h), v) for h, v, _ in pontos], [(0, 0), (6, 100), (30, 400)])
-        grande = crescimento(fotos, 30, self.agora, grande=True)
-        self.assertIn('class="estimado"', grande)
-        self.assertIn('class="real"', grande)
-        self.assertIn('12/11: 400', grande)
-        self.assertIn('Sem histórico', crescimento([], 30, self.agora))
+        self.assertEqual(pontos[-1][2], '12/11')
+        self.assertEqual(pontos_crescimento([], 30, self.agora), [(0.0, 0, 'publicado')])
         # foto anterior à publicação (idade menor que a diferença de dias) é descartada
         self.assertEqual(len(pontos_crescimento(fotos, 5, self.agora)), 2)
 
@@ -93,5 +85,71 @@ class MetricasTest(unittest.TestCase):
         self.assertEqual(idade_txt(None), '—')
         self.assertEqual(curto(1_234_567), '1,2 mi')
         self.assertEqual(curto(34_000), '34 mil')
-        self.assertEqual(set(ORDENS), {'nota', 'titulo', 'idade_h', 'velocidade_recente', 'velocidade',
+        self.assertEqual(set(ORDENS), {'nota', 'titulo', 'inscritos', 'idade_h', 'velocidade_recente', 'velocidade',
                                      'ganho_24h', 'multiplicador', 'fator_canal', 'views', 'novos'})
+
+
+class TresRodadasTest(unittest.TestCase):
+    """Rodadas às 06h, 12h e 19h: as contas usam a hora real das medições."""
+    agora = datetime(2026, 11, 12, 22, tzinfo=timezone.utc)
+
+    def test_ganho_e_ritmo_dividem_pelas_horas_reais(self):
+        # Ontem às 19h (22 UTC), hoje às 06h (09 UTC): 11 h, não 24 h.
+        fotos = [dict(dia='2026-11-11', views=1000, instante='2026-11-11T22:00:00+00:00'),
+                 dict(dia='2026-11-12', views=2100, instante='2026-11-12T09:00:00+00:00')]
+        self.assertAlmostEqual(calcular(None, fotos, self.agora)['ganho_24h'], 1100 * 24 / 11)
+        self.assertAlmostEqual(velocidade_recente(fotos, self.agora.date()), 100)
+
+    def test_foto_antiga_sem_hora_vale_0715(self):
+        fotos = [dict(dia='2026-11-11', views=1000),
+                 dict(dia='2026-11-12', views=2000, instante='2026-11-12T09:15:00+00:00')]
+        self.assertAlmostEqual(velocidade_recente(fotos, self.agora.date()), 1000 / 23)
+
+    def test_ritmo_agora_ignora_medidas_muito_proximas(self):
+        medidas = [dict(instante='2026-11-12T09:00:00+00:00', views=1000),
+                   dict(instante='2026-11-12T15:00:00+00:00', views=4000),
+                   dict(instante='2026-11-12T15:30:00+00:00', views=4100)]
+        ritmo, ganho, horas = ritmo_agora(medidas)
+        self.assertAlmostEqual(horas, 6.5)
+        self.assertEqual(ganho, 3100)
+        self.assertIsNone(ritmo_agora(medidas[1:])[0])
+
+    def test_janela_48h_usa_ritmo_agora_e_sai_depois(self):
+        base = dict(indisponivel=0, views=4000, views_busca=None, multiplicador=None, achado_24h=None,
+                    ultima_foto='2026-11-12T09:00:00+00:00',
+                    medidas=[dict(instante='2026-11-12T09:00:00+00:00', views=1000),
+                             dict(instante='2026-11-12T15:00:00+00:00', views=4000)])
+        r = ultimas_24h(dict(base, idade_h=30), self.agora)
+        self.assertAlmostEqual(r['ritmo_agora'], 500)
+        self.assertAlmostEqual(r['ritmo_24h'], 500)
+        self.assertAlmostEqual(r['ritmo_desde'], 4000 / 30)
+        self.assertEqual(r['views_48h'], 4000)
+        self.assertIsNone(ultimas_24h(dict(base, idade_h=49), self.agora))
+        sem_data = dict(base, idade_h=None, medidas=[], achado_24h=(self.agora - timedelta(hours=30)).isoformat())
+        self.assertAlmostEqual(ultimas_24h(sem_data, self.agora)['ritmo_24h'], 4000 / 54)
+
+    def test_pontos_misturam_fotos_antigas_e_medidas_com_hora(self):
+        fotos = [dict(dia='2026-11-11', views=100)]
+        medidas = [dict(instante='2026-11-12T15:00:00+00:00', views=300),
+                   dict(instante='2026-11-12T22:00:00+00:00', views=500)]
+        pontos = pontos_crescimento(fotos, 40, self.agora, medidas)
+        self.assertEqual([(round(h), v) for h, v, _ in pontos], [(0, 0), (16, 100), (33, 300), (40, 500)])
+        self.assertEqual(pontos[-1][2], '12/11 19h')
+
+
+class EnxugarTest(unittest.TestCase):
+    def test_corta_sem_valor_e_guarda_titulo(self):
+        video = lambda i, **k: dict(dict(id=i, titulo='T' + i, indisponivel=0, views=None, nota_24h=None,
+                                         descricao='longa', fotos=[]), **k)
+        dados = dict(videos=[video('grande', views=5000), video('recente', views=50, nota_24h=1.0),
+                             video('nunca'), video('pequeno', views=10), video('reserva', views=20),
+                             video('privado', views=9000, indisponivel=1)],
+                     destaques=dict(bolha=['grande', 'nunca'], quentes={'n': ['reserva', 'pequeno']},
+                                    recentes={'n': ['recente']}))
+        dados['destaques']['quentes']['n'] = ['reserva'] + ['x%d' % i for i in range(9)] + ['pequeno']
+        enxugar(dados, 1000)
+        self.assertEqual([v['id'] for v in dados['videos']], ['grande', 'recente', 'reserva'])
+        self.assertEqual(set(dados['titulos']), {'nunca', 'pequeno', 'privado'})
+        self.assertEqual(dados['destaques']['bolha'], ['grande'])
+        self.assertEqual(dados['destaques']['quentes']['n'], ['reserva'])
+        self.assertNotIn('descricao', dados['videos'][0])

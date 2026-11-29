@@ -17,4 +17,4 @@ PY
 systemctl --user daemon-reload
 systemctl --user enable --now youtube-bombando.timer youtube-bombando-painel.service
 systemctl --user restart youtube-bombando-painel.service
-printf '%s\n' 'Instalado. Painel: http://localhost:8795 — coleta diária às 07:15.'
+printf '%s\n' 'Instalado. Painel: http://localhost:8795 — coleta às 06:00, 12:00 e 19:00.'

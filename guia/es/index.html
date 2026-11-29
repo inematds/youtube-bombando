@@ -282,7 +282,7 @@
 <section id="resumo" class="resumo"><div class="wrap">
   <span class="chip">En resumen</span>
   <p><strong>youtube-bombando</strong> es un pequeño sistema que corre solo en tu computadora, cada mañana. Busca en YouTube los videos de la semana en los temas que elijas, anota las vistas de cada uno durante 7 días y arma un panel con lo que está creciendo más rápido. Para cada video, compara las vistas con lo normal del propio canal y dice si la señal es de <strong>contenido</strong>, de <strong>quién publica</strong> (canal grande) o de <strong>quién habla</strong> (invitado). Es para quien graba videos o quiere empezar un canal. Solo necesita Python y una herramienta gratis que lee YouTube; no usa clave ni API de pago.</p>
-  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="../assets/banner-grade-es.jpg" alt="Radar de lo que explota: temas en alza, lo más caliente por nicho, gráfico de crecimiento, por qué explotó, rompieron la burbuja, todos los días a las 07:15" loading="lazy" style="width:100%;display:block"></figure>
+  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="../assets/banner-grade-es.jpg" alt="Radar de lo que explota: temas en alza, lo más caliente por nicho, gráfico de crecimiento, por qué explotó, rompieron la burbuja, a las 06:00, 12:00 y 19:00" loading="lazy" style="width:100%;display:block"></figure>
 </div></section>
 
 <section id="video"><div class="wrap">
@@ -295,7 +295,7 @@
 <section id="painel"><div class="wrap">
   <span class="chip">El panel</span>
   <h2>Lo que ves <span class="amb">cada mañana</span></h2>
-  <p class="sub">A las 07:15 termina la recolección y el panel se actualiza solo. Eliges el tema arriba y el orden de los videos; cada opción de orden viene explicada debajo del selector.</p>
+  <p class="sub">A las 06:00, 12:00 y 19:00 se ejecuta la recolección y el panel se actualiza solo. Tú eliges el tema arriba, el orden de los videos y los mínimos de vistas y de suscriptores; cada opción de orden se explica debajo del selector.</p>
   <div class="ex">
     <figure><img src="../assets/painel-topo.png" alt="Parte superior del panel: filtro por tema, ordenar por con explicación y temas en alza" loading="lazy"><figcaption><b>Temas en alza.</b> Las palabras que más aparecen en los títulos de los videos que más crecen. La barra muestra el peso (vistas por hora sumadas).</figcaption></figure>
     <figure><img src="../assets/mais-quente.png" alt="Video más caliente de cada nicho, con miniatura, números y gráfico" loading="lazy"><figcaption><b>Lo más caliente de cada tema.</b> Miniatura, vistas, edad (tiempo desde la publicación), vistas por hora, cuánto superó lo normal del canal y el gráfico de crecimiento.</figcaption></figure>
@@ -368,10 +368,10 @@
 
 <section id="fluxo"><div class="wrap">
   <span class="chip">Cómo funciona</span>
-  <h2>Todos los días a las <span class="amb">07:15</span></h2>
+  <h2>Todos los días a las <span class="amb">06:00, 12:00 y 19:00</span></h2>
   <div class="flow">
     <span>Búsqueda de la semana por tema</span><span class="arr">→</span>
-    <span>Vistas de cada video (1 foto/día)</span><span class="arr">→</span>
+    <span>Vistas de cada video (1 foto/día; hasta 48 h, en cada ronda)</span><span class="arr">→</span>
     <span>Lo normal de cada canal</span><span class="arr">→</span>
     <span>Métricas + por qué explotó</span><span class="arr">→</span>
     <span>Panel</span>
@@ -439,7 +439,7 @@
 
   <div class="step"><div class="b">5</div><div>
     <h3>Déjalo corriendo todos los días (Linux)</h3>
-    <p>Instala el horario de las 07:15 y el servidor del panel como servicios de tu usuario. Puedes repetirlo sin problema. La computadora tiene que estar encendida y con tu sesión abierta; si estaba apagada a las 07:15, la recolección corre en cuanto la enciendas y entres. El panel se ve desde los otros aparatos de tu red de casa (puerto 8795).</p>
+    <p>Instala los horarios de las 06:00, 12:00 y 19:00 y el servidor del panel como servicios de tu usuario. Puedes repetirlo sin problema. El computador debe estar encendido y tú debes tener la sesión iniciada; si estaba apagado en uno de esos horarios, la recolección se ejecuta en cuanto lo enciendas e inicies sesión. El panel es visible para los demás dispositivos de tu red doméstica (puerto 8795).</p>
     <pre><span class="k">bash deploy/instalar.sh</span>
 <span class="k">systemctl --user list-timers youtube-bombando.timer</span></pre>
     <p class="mut" style="margin-top:8px">Para ver si la recolección automática corrió: <code>journalctl --user -u youtube-bombando</code>. Para apagar todo: <code>systemctl --user disable --now youtube-bombando.timer youtube-bombando-painel.service</code>.</p>

@@ -34,6 +34,13 @@ def numero(valor):
     return None
 
 
+def instante_de(foto):
+    """Hora real da foto; as antigas, sem hora, foram tiradas às 07:15 de Brasília (10:15 UTC)."""
+    if foto.get('instante'):
+        return datetime.fromisoformat(foto['instante'])
+    return datetime.fromisoformat(foto['dia'] + 'T10:15:00+00:00')
+
+
 def calcular(publicado, fotos, agora):
     idade = None
     if publicado:
@@ -49,27 +56,27 @@ def calcular(publicado, fotos, agora):
     if len(fotos) > 1 and ultima['dia'] == agora.date().isoformat():
         anterior = fotos[-2]
         dias = (date.fromisoformat(ultima['dia']) - date.fromisoformat(anterior['dia'])).days
+        horas = (instante_de(ultima) - instante_de(anterior)).total_seconds() / 3600
         antes = numero(anterior.get('views'))
-        if dias > 0 and views is not None and antes is not None:
-            ganho = (views - antes) / dias
+        if dias > 0 and horas > 0 and views is not None and antes is not None:
+            ganho = (views - antes) * 24 / horas
     return dict(idade_h=idade, views=views, velocidade=velocidade, ganho_24h=ganho,
                 multiplicador=views / inscritos if views is not None and inscritos else None)
 
 
 def velocidade_recente(fotos, hoje):
     """Views/h entre fotos reais, numa janela de até três dias."""
-    medidas = [(date.fromisoformat(f['dia']), f['views']) for f in fotos
-               if numero(f.get('views')) is not None]
-    medidas.sort()
+    medidas = sorted((date.fromisoformat(f['dia']), instante_de(f), f['views']) for f in fotos
+                     if numero(f.get('views')) is not None)
     if len(medidas) < 2:
         return None
-    fim, views = medidas[-1]
+    fim, quando, views = medidas[-1]
     if not 0 <= (hoje - fim).days <= 1:
         return None
-    for inicio, antes in medidas[:-1]:
-        dias = (fim - inicio).days
-        if 0 < dias <= 3:
-            return (views - antes) / (dias * 24)
+    for inicio, desde, antes in medidas[:-1]:
+        horas = (quando - desde).total_seconds() / 3600
+        if 0 < (fim - inicio).days <= 3 and horas > 0:
+            return (views - antes) / horas
     return None
 
 
@@ -83,27 +90,61 @@ def bonus_relevancia(video):
     return volume + retomada + permanencia
 
 
-def ultimas_24h(video, agora):
-    """Ritmo e nota de um vídeo com menos de 24 h; None se não for dessa janela.
+JANELA_RECENTES_H = 48
+MIN_HORAS_ENTRE_MEDIDAS = 2  # abaixo disso a diferença de views é ruído
 
-    Sem foto anterior não há ritmo recente: vale views/h desde a publicação. Sem data
-    mas achado hoje pela busca "enviados hoje", usa views/24 (piso: a idade é < 24 h)."""
+
+def ritmo_agora(medidas):
+    """Views/h entre a última medição e a anterior com pelo menos 2 h de distância."""
+    pontos = sorted((datetime.fromisoformat(m['instante']), m['views']) for m in medidas
+                    if numero(m.get('views')) is not None)
+    if len(pontos) < 2:
+        return None, None, None
+    fim, views = pontos[-1]
+    for inicio, antes in reversed(pontos[:-1]):
+        horas = (fim - inicio).total_seconds() / 3600
+        if horas >= MIN_HORAS_ENTRE_MEDIDAS:
+            return (views - antes) / horas, views - antes, horas
+    return None, None, None
+
+
+def ultimas_24h(video, agora, janela_h=JANELA_RECENTES_H):
+    """Ritmo e nota de um vídeo com menos de `janela_h` horas; None se não for dessa janela.
+
+    Com duas medições (de rodadas diferentes) vale o ritmo entre elas: é o crescimento de
+    agora. Sem isso, views/h desde a publicação. Sem data mas achado pela busca "enviados
+    hoje" dentro da janela, conta a idade desde o achado + 24 h (piso conservador)."""
     if video.get('indisponivel'):
         return None
     views = video['views'] if video['views'] is not None else numero(video.get('views_busca'))
+    medidas = video.get('medidas') or []
+    ultimas = [m for m in medidas if numero(m.get('views')) is not None]
+    if ultimas:
+        recente = max(ultimas, key=lambda m: m['instante'])
+        if views is None or recente['instante'] > (video.get('ultima_foto') or ''):
+            views = recente['views']
     idade = video['idade_h']
     if idade is not None:
-        if idade >= 24:
+        if idade >= janela_h:
             return None
-        ritmo = views / max(idade, 1) if views is not None else None
+        desde = views / max(idade, 1) if views is not None else None
     else:
         achado = video.get('achado_24h')
-        if not achado or agora - datetime.fromisoformat(achado) >= timedelta(hours=24):
+        if not achado:
             return None
-        ritmo = views / 24 if views is not None else None
-    if ritmo is None:
+        horas = (agora - datetime.fromisoformat(achado)).total_seconds() / 3600
+        if horas >= janela_h:
+            return None
+        desde = views / (horas + 24) if views is not None else None
+    if desde is None:
         return None
-    return dict(ritmo_24h=ritmo, nota_24h=math.log1p(ritmo) + math.log1p(video['multiplicador'] or 0))
+    # As fotos diárias também são medições (as antigas sem hora valem 07:15 de Brasília).
+    fotos = [dict(instante=instante_de(f).isoformat(), views=f.get('views')) for f in video.get('fotos') or []]
+    agora_vh, ganho, horas = ritmo_agora(medidas + fotos)
+    ritmo = agora_vh if agora_vh is not None else desde
+    return dict(ritmo_24h=ritmo, ritmo_desde=desde, ritmo_agora=agora_vh, ganho_medida=ganho,
+                horas_medida=horas, views_48h=views,
+                nota_24h=math.log1p(max(0, ritmo)) + math.log1p(video['multiplicador'] or 0))
 
 
 def assuntos(videos):
@@ -127,6 +168,9 @@ def montar(db, agora, config=None):
         video = dict(linha)
         video['nichos'] = [r[0] for r in db.execute('SELECT nicho FROM video_nichos WHERE video_id=? ORDER BY nicho', (video['id'],))]
         video['fotos'] = [dict(r) for r in db.execute('SELECT * FROM fotos WHERE id=? ORDER BY dia', (video['id'],))]
+        video['medidas'] = [dict(r) for r in db.execute(
+            'SELECT instante, views, inscritos, origem FROM medidas WHERE id=? ORDER BY instante', (video['id'],))]
+        video['ultima_foto'] = instante_de(video['fotos'][-1]).isoformat() if video['fotos'] else None
         video.update(calcular(video['publicado'], video['fotos'], agora))
         cache = db.execute('SELECT * FROM canais WHERE channel_id=?', (video['channel_id'],)).fetchone()
         base = dict(cache) if cache else {}
@@ -135,6 +179,7 @@ def montar(db, agora, config=None):
         inscritos = numero(video['fotos'][-1].get('inscritos')) if video['fotos'] else None
         if inscritos is None:
             inscritos = numero(base.get('inscritos'))
+        video['inscritos'] = inscritos
         video.update(detectar(video['titulo'], video.get('descricao'), (config or {}).get('pessoas')))
         video.update(classificar(video['views'], base.get('mediana_views'), inscritos,
                                 video['pessoa'], video['formato_convidado'], video['trecho_convidado']))

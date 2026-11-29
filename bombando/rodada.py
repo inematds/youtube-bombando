@@ -27,10 +27,17 @@ def configurar(raiz):
     config = json.loads((raiz / 'config.json').read_text(encoding='utf-8'))
     config.setdefault('max_canais_por_rodada', 120)
     config.setdefault('por_nicho_24h', 15)
-    for chave in ('por_nicho_busca', 'por_nicho_24h', 'dias_acompanhar', 'max_detalhes_por_rodada', 'max_canais_por_rodada'):
+    config.setdefault('max_recentes_por_rodada', 150)
+    config.setdefault('janela_recentes_h', 48)
+    config.setdefault('intervalo_recentes_h', 4)
+    config.setdefault('painel_min_views', 1000)
+    for chave in ('por_nicho_busca', 'por_nicho_24h', 'dias_acompanhar', 'max_detalhes_por_rodada',
+                  'max_canais_por_rodada', 'max_recentes_por_rodada', 'janela_recentes_h', 'intervalo_recentes_h'):
         valor = config[chave]
         if type(valor) is not int or valor < 1:
             raise ValueError(f'{chave} deve ser inteiro positivo')
+    if type(config['painel_min_views']) is not int or config['painel_min_views'] < 0:
+        raise ValueError('painel_min_views deve ser inteiro não negativo')
     if not isinstance(config['pausa_s'], (int, float)) or not math.isfinite(config['pausa_s']) or config['pausa_s'] < 0:
         raise ValueError('pausa_s deve ser um número finito não negativo')
     for nicho in config['nichos']:

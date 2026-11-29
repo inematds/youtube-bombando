@@ -41,7 +41,7 @@ systemctl --user list-timers youtube-bombando.timer
 journalctl --user -u youtube-bombando.service
 ```
 
-The installer replaces `@REPO@` in the units, copies them to `~/.config/systemd/user/`, reloads systemd, enables the timer and starts/restarts the panel server. It can be run again. Collection happens at **7:15 AM in the machine's time zone**, with `Persistent=true` (catches up on a missed run), a 45-minute cap, 1 GB of memory and Nice 10. The timer depends on the user manager being active; running after logout requires linger set up by the administrator.
+The installer replaces `@REPO@` in the units, copies them to `~/.config/systemd/user/`, reloads systemd, enables the timer and starts/restarts the panel server. It can be run again. Collection happens **three times a day, at 06:00, 12:00 and 19:00 in the machine's time zone**, with `Persistent=true` (catches up on a missed run), a 90-minute cap, 1 GB of memory and Nice 10. The timer depends on the user manager being active; running after logout requires linger set up by the administrator.
 
 Panel at `http://localhost:8795`; the server listens on `0.0.0.0` as the spec requires and is also reachable on the local network. To stop it:
 
@@ -72,7 +72,13 @@ Each subprocess has a 120-second timeout, a 20-second socket and limited retries
 
 ## Metrics and score
 
-The panel has tabs at the top: 24 h highlights, full 24 h list, full panel, hottest, done, hidden, and tips & settings.
+**Panel tabs** (fixed at the top; each one's address can be bookmarked): `#bombando24` (48 h highlights, opens by default) · `#completa24` (table with only videos under 48 h old, sorted by the 48 h score) · `#completo` (broke out of the bubble, full table, topics and why it blew up) · `#maisquentes` · `#jafiz` · `#ocultei` (marked videos, with “Voltar aos destaques” (Back to highlights)) · `#dicas` (how to read the panel, current limits, niches and searches, run schedule). Marks are stored in the browser.
+
+**Blowing up in the last 48 h** (“Bombando nas últimas 48 h”, section at the top of the panel): each niche has a second search, “uploaded today” sorted by views (`sp=CAMSAggC`). The videos it finds jump ahead in the detail queue, so they get date and views in the same run, and the views from the search itself already count as a measurement. The section includes videos published less than 48 h ago (`janela_recentes_h`); those with no date, but found by the search within the window, enter with views ÷ (hours since found + 24), a floor. These videos are measured again in every run (6 AM, 12 PM and 7 PM), with their own cap (`max_recentes_por_rodada`, 150) and a minimum interval of 4 h (`intervalo_recentes_h`). **Views/h now** = difference in views between the latest measurement and the previous one at least 2 h apart, divided by the actual hours. Score: `ln(1 + views/h now) + ln(1 + multiplier)`; without two measurements, views/h since publication is used. Each card shows views, age, views/h now and since publication, gain since the previous measurement, subscribers, score and the chart of the measurements. Up to 3 per niche; the “Já fiz” (Done) and “Ocultar” (Hide) marks apply here too.
+
+**Minimums at the top:** right below the tabs, “Views mínimas” (Minimum views) and “Inscritos mínimos” (Minimum subscribers) apply to everything (48 h highlights, broke out of the bubble, hottest and both tables) and are saved in the browser. With a subscriber minimum, channels with no known number are left out. They replace the old “Mais de 50 mil views” (More than 50K views) checkbox in the table. Subscribers appear on every card and in a sortable table column.
+
+**Lean panel:** the panel only embeds what helps you decide: videos in the 48 h window, videos with at least `painel_min_views` views (1,000) and the 10 best of each niche. Unavailable videos, never-measured ones and small ones outside the window are left out; only their title is kept, for the “Já fiz” (Done) and “Ocultei” (Hidden) lists. Description and raw history don't go into the HTML. Everything stays in the database, and the metrics (z-score, topics, why it blew up) are computed before the cut. On 11/29/2026 this took the panel from 8.4 MB to 1.3 MB.
 
 Dates are stored in UTC. `timestamp` takes precedence over `upload_date`; the latter represents midnight UTC, an approximation when the time isn't provided.
 
@@ -82,7 +88,7 @@ Dates are stored in UTC. `timestamp` takes precedence over `upload_date`; the la
 - **Multiplier:** views / subscribers. Missing or zero subscribers leave the metric missing.
 - **Score:** `z-score(speed within the niche) + ln(1 + multiplier)`. The z-score uses population standard deviation; with zero deviation or missing speed, it's zero. A missing multiplier contributes zero. The score can be negative. Under “All”, it uses the highest score among the video's niches; when a niche is selected, it uses that niche's score. Unavailable videos go to the end and are left out of statistics and highlights.
 
-Zero and missing are different: `—` means unknown data. Search views stay in the database as an initial estimate, separate from the snapshots. The table shows the confirmed snapshots. The **growth chart** (the “Growth” column, click to enlarge, and in the hottest video of each niche) puts views on the vertical axis and hours since publication on the horizontal. It starts at 0 views at publication; the dashed segment goes up to the 1st measurement (only the average, there are no points in between) and the solid line connects the daily 7:15 AM measurements, each at the age the video had that day.
+Zero and missing are different: `—` means unknown data. Search views stay in the database as an initial estimate, separate from the snapshots. The table shows the confirmed snapshots. The **growth chart** (the “Growth” column, click to enlarge, and in the hottest video of each niche) puts views on the vertical axis and hours since publication on the horizontal. It starts at 0 views at publication; the dashed segment goes up to the 1st measurement (only the average, there are no points in between) and the solid line connects the real measurements, each at the time it was actually taken (old snapshots, with no time, count as 07:15). Videos up to 48 h old get one point per run. The chart is drawn in the browser from the embedded points.
 
 **Sort by** (the panel explains the chosen option below the selector):
 
@@ -166,7 +172,7 @@ attempted queries returns 1, and partial success returns 0. The panel shows erro
 
 ## Files and operation
 
-`dados/bombando.db` contains videos, niches, links, unique snapshots per `(id, dia)`, runs and channels with their samples. Opening the database migrates the old schema without deleting data. `dados/.lock` uses non-blocking `flock` to avoid concurrency. `dados/logs/AAAA-MM-DD.log` stores failures and a summary. `painel/index.html` contains inline CSS, JS, data and SVG; `painel/dados.json` has the same data and `painel/historico/AAAA-MM-DD.html` is the last copy from that day. Thumbnails only load after clicking “Carregar miniaturas (internet)” (Load thumbnails); fonts use the system fallback, no CDN.
+`dados/bombando.db` contains videos, niches, links, unique snapshots per `(id, dia)` with the actual time (`instante`), timestamped measurements (`medidas`: detail or search, several per day for videos up to 48 h old), runs and channels with their samples. Opening the database migrates the old schema without deleting data. `dados/.lock` uses non-blocking `flock` to avoid concurrency. `dados/logs/AAAA-MM-DD.log` stores failures and a summary. `painel/index.html` contains inline CSS, JS, data and SVG; `painel/dados.json` has the same data and `painel/historico/AAAA-MM-DD.html` is the last copy from that day. Thumbnails only load after clicking “Carregar miniaturas (internet)” (Load thumbnails); fonts use the system fallback, no CDN.
 
 `--so-painel` keeps the status and time of the last collection and regenerates the metrics. `--nicho NOME` restricts search, tracking and channels, keeping the other data in the panel. The exit code is zero when any niche had a valid search, even with partial errors; no successful niche returns 1. Structural failures (configuration, database or writing) also return 1. A busy lock is a skipped run with code zero.
 
@@ -178,8 +184,8 @@ Fixtures live in `tests/fixtures/buscas.json` (map by search term, with `entries
 2. **⚙️ script/timer — check without network.** Command: `python3 -m unittest discover -s tests -v`. Tests metrics, persistence, failures and panel in temporary directories.
 3. **⚙️ script/timer — demo the run.** Command: `python3 bombando/rodada.py --fixtures tests/fixtures`. Discovers examples, writes snapshots, queries channel fixtures, computes metrics and generates HTML in `dados/teste/painel/`.
 4. **🧠 session with Nei — review the result.** Command: `xdg-open dados/teste/painel/index.html`. Compare niches, scores, history, topics and “Why did it blow up?”.
-5. **⚙️ script/timer — query the real videos.** Command: `python3 bombando/rodada.py`. Runs weekly and today (24 h) discovery → daily tracking → channel baselines → metrics → panel, with lock and logs.
+5. **⚙️ script/timer — query the real videos.** Command: `python3 bombando/rodada.py`. Runs weekly and today (24 h) discovery → new measurement of videos up to 48 h old → daily snapshot of the others → channel baselines → metrics → panel, with lock and logs.
 6. **⚙️ script — fill in channels of tracked videos.** Command: `python3 bombando/rodada.py --so-canais`. Respects cache, cap, window and filter, with no discovery or snapshots. To test offline, add `--fixtures tests/fixtures`.
 7. **🧠 session with Nei — turn on the routine when you want.** Command: `bash deploy/instalar.sh`. Installs the schedule and the server.
-8. **⚙️ script/timer — repeat daily.** Command run by the unit: `python3 bombando/rodada.py`. At 7:15 AM, updates the snapshots within the window and the daily copy.
+8. **⚙️ script/timer — repeat three times a day.** Command run by the unit: `python3 bombando/rodada.py`. At 06:00 it takes the day's snapshot of all videos within the window; at 12:00 and 19:00 it measures those up to 48 h old again and works ahead on the delayed daily queue. Each run rebuilds the panel and the daily copy.
 9. **🧠 session with Nei — adjust and investigate.** Commands: `journalctl --user -u youtube-bombando.service` and `python3 bombando/rodada.py --so-painel`. Review errors, change niches and regenerate the view without a new collection.

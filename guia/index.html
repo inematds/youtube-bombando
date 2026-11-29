@@ -283,7 +283,7 @@
 <section id="resumo" class="resumo"><div class="wrap">
   <span class="chip">Em resumo</span>
   <p>O <strong>youtube-bombando</strong> é um pequeno sistema que roda sozinho no seu computador, toda manhã. Ele procura no YouTube os vídeos da semana nos assuntos que você escolher, anota as views de cada um por 7 dias e monta um painel com o que está crescendo mais rápido. Para cada vídeo, ele compara as views com o normal do próprio canal e diz se o sinal é de <strong>conteúdo</strong>, de <strong>quem posta</strong> (canal grande) ou de <strong>quem fala</strong> (convidado). É para quem grava vídeo ou quer começar um canal. Precisa só de Python e de uma ferramenta grátis que lê o YouTube; não usa chave nem API paga.</p>
-  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="assets/banner-grade.jpg" alt="Radar do que bomba: assuntos em alta, mais quente por nicho, gráfico de crescimento, por que bombou, furaram a bolha, todo dia às 07:15" loading="lazy" style="width:100%;display:block"></figure>
+  <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="assets/banner-grade.jpg" alt="Radar do que bomba: assuntos em alta, mais quente por nicho, gráfico de crescimento, por que bombou, furaram a bolha, às 06h, 12h e 19h" loading="lazy" style="width:100%;display:block"></figure>
 </div></section>
 
 <section id="video"><div class="wrap">
@@ -296,7 +296,7 @@
 <section id="painel"><div class="wrap">
   <span class="chip">O painel</span>
   <h2>O que você vê <span class="amb">toda manhã</span></h2>
-  <p class="sub">Às 07:15 a coleta termina e o painel se atualiza sozinho. Você escolhe o assunto no topo e a ordem dos vídeos; cada opção de ordem vem explicada embaixo do seletor.</p>
+  <p class="sub">Às 06:00, 12:00 e 19:00 a coleta roda e o painel se atualiza sozinho. Você escolhe o assunto no topo, a ordem dos vídeos e os mínimos de views e de inscritos; cada opção de ordem vem explicada embaixo do seletor.</p>
   <div class="ex">
     <figure><img src="assets/painel-topo.png" alt="Topo do painel: filtro por assunto, ordenar por com explicação e assuntos em alta" loading="lazy"><figcaption><b>Assuntos em alta.</b> As palavras que mais aparecem nos títulos dos vídeos que mais crescem. A barra mostra o peso (views por hora somadas).</figcaption></figure>
     <figure><img src="assets/mais-quente.png" alt="Vídeo mais quente de cada nicho, com miniatura, números e gráfico" loading="lazy"><figcaption><b>O mais quente de cada assunto.</b> Miniatura, views, idade (tempo desde a publicação), views por hora, quanto passou do normal do canal e o gráfico de crescimento.</figcaption></figure>
@@ -369,10 +369,10 @@
 
 <section id="fluxo"><div class="wrap">
   <span class="chip">Como funciona</span>
-  <h2>Todo dia às <span class="amb">07:15</span></h2>
+  <h2>Todo dia às <span class="amb">06h, 12h e 19h</span></h2>
   <div class="flow">
     <span>Busca da semana por assunto</span><span class="arr">→</span>
-    <span>Views de cada vídeo (1 foto/dia)</span><span class="arr">→</span>
+    <span>Views de cada vídeo (1 foto/dia; até 48 h, a cada rodada)</span><span class="arr">→</span>
     <span>Normal de cada canal</span><span class="arr">→</span>
     <span>Métricas + por que bombou</span><span class="arr">→</span>
     <span>Painel</span>
@@ -440,7 +440,7 @@
 
   <div class="step"><div class="b">5</div><div>
     <h3>Deixe rodando todo dia (Linux)</h3>
-    <p>Instala o horário das 07:15 e o servidor do painel como serviços do seu usuário. Pode repetir sem problema. O computador precisa estar ligado e com você conectado; se estava desligado às 07:15, a coleta roda assim que você ligar e entrar nele. O painel fica visível para os outros aparelhos da sua rede de casa (porta 8795).</p>
+    <p>Instala os horários das 06:00, 12:00 e 19:00 e o servidor do painel como serviços do seu usuário. Pode repetir sem problema. O computador precisa estar ligado e com você conectado; se estava desligado num desses horários, a coleta roda assim que você ligar e entrar nele. O painel fica visível para os outros aparelhos da sua rede de casa (porta 8795).</p>
     <pre><span class="k">bash deploy/instalar.sh</span>
 <span class="k">systemctl --user list-timers youtube-bombando.timer</span></pre>
     <p class="mut" style="margin-top:8px">Para conferir se a coleta automática rodou: <code>journalctl --user -u youtube-bombando</code>. Para desligar tudo: <code>systemctl --user disable --now youtube-bombando.timer youtube-bombando-painel.service</code>.</p>

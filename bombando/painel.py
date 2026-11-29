@@ -4,9 +4,13 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import math
 
-from .metricas import bonus_relevancia, furaram_bolha, ultimas_24h, velocidade_recente
+from .metricas import JANELA_RECENTES_H, bonus_relevancia, furaram_bolha, ultimas_24h, velocidade_recente
 
 MIN_VIEWS = 50_000
+RESERVA_QUENTES = 10  # vídeos por nicho mantidos no painel mesmo abaixo do corte de views
+# Só o banco e as métricas usam estes campos; no painel eles só pesam.
+FORA_DO_PAINEL = ('descricao', 'fotos', 'medidas', 'notas', 'ultima_foto', 'canal_atualizado',
+                  'descoberto', 'n_amostra', 'duracao')
 
 
 def data_local(instante):
@@ -15,20 +19,6 @@ def data_local(instante):
         return 'Nenhuma'
     quando = datetime.fromisoformat(instante).astimezone(timezone(timedelta(hours=-3)))
     return quando.strftime('%d/%m/%Y %H:%M')
-
-
-def sparkline(fotos):
-    valores = [f['views'] for f in fotos if f['views'] is not None]
-    if not valores:
-        return '<span>Sem histórico</span>'
-    minimo, amplitude = min(valores), max(valores) - min(valores)
-    pontos = [(4 + i * 132 / max(len(valores) - 1, 1),
-               36 - (v - minimo) * 30 / (amplitude or 1)) for i, v in enumerate(valores)]
-    linha = ' '.join(f'{x:.1f},{y:.1f}' for x, y in pontos)
-    x, y = pontos[-1]
-    return (f'<svg viewBox="0 0 140 44" role="img" aria-label="Histórico de views: {html.escape(str(valores))}">'
-            f'<polyline points="{linha}" fill="none" stroke="currentColor" stroke-width="2"/>'
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="currentColor"/></svg>')
 
 
 def curto(n):
@@ -43,56 +33,29 @@ def curto(n):
     return f'{n:.0f}'
 
 
-def pontos_crescimento(fotos, idade_h, agora):
-    """(horas desde a publicação, views, rótulo). Começa em (0, 0) quando a idade é conhecida;
-    cada foto diária fica na hora em que foi tirada (idade de hoje menos os dias de diferença)."""
-    pontos = [(0.0, 0, 'publicado')] if idade_h is not None else []
+def pontos_crescimento(fotos, idade_h, agora, medidas=()):
+    """[(horas desde a publicação, views, rótulo)], em ordem. Começa em (0, 0) quando a idade é
+    conhecida. Fotos antigas (sem hora) ficam na hora do dia em que foram tiradas; medições
+    com hora (fotos novas, rodadas extras e views da busca) entram pela hora real."""
+    brasilia = timezone(timedelta(hours=-3))
     hoje = agora.date()
-    fotos = [f for f in fotos if f.get('views') is not None]
-    for i, f in enumerate(fotos):
-        if idade_h is not None:
-            horas = idade_h - (hoje - date.fromisoformat(f['dia'])).days * 24
-            if horas < 0:
-                continue
-        else:
-            horas = float(i * 24)
-        pontos.append((horas, f['views'], datetime.fromisoformat(f['dia']).strftime('%d/%m')))
-    return pontos
-
-
-def crescimento(fotos, idade_h, agora, grande=False):
-    """Gráfico SVG de views × horas desde a publicação (mini na tabela, grande no destaque)."""
-    pontos = pontos_crescimento(fotos, idade_h, agora)
-    if len(pontos) < 2:
-        return '<span class="muted">Sem histórico</span>'
-    w, h, esq, base, topo, dir_ = (520, 240, 84, 204, 34, 20) if grande else (140, 44, 4, 40, 6, 8)
-    xmax = max(p[0] for p in pontos) or 1
-    ymax = max(p[1] for p in pontos) or 1
-    xy = [(esq + p[0] * (w - esq - dir_) / xmax, base - p[1] * (base - topo) / ymax) for p in pontos]
-    desc = ', '.join(f'{r}: {curto(v)} views com {x:.0f} h' for x, v, r in pontos)
-    partes = [f'<svg class="{"cresc-g" if grande else "cresc"}" viewBox="0 0 {w} {h}" role="img" '
-              f'aria-label="Crescimento das views: {html.escape(desc)}">']
-    if grande:
-        for frac in (0, .5, 1):
-            y = base - frac * (base - topo)
-            partes.append(f'<line x1="{esq}" x2="{w - dir_}" y1="{y:.1f}" y2="{y:.1f}" class="grade"/>'
-                          f'<text x="{esq - 8}" y="{y + 4:.1f}" text-anchor="end">{curto(ymax * frac)}</text>')
-        partes.append(f'<text x="{esq}" y="{h - 8}">0 h (publicado)</text>'
-                      f'<text x="{w - dir_}" y="{h - 8}" text-anchor="end">{xmax:.0f} h</text>')
-    # Do lançamento até a 1ª medição não há dado: linha tracejada (média). Depois, medições reais.
-    inicio = 1 if pontos[0][2] == 'publicado' else 0
-    if inicio:
-        (x0, y0), (x1, y1) = xy[0], xy[1]
-        partes.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" class="estimado"/>')
-    reais = xy[inicio:]
-    if len(reais) > 1:
-        partes.append('<polyline points="' + ' '.join(f'{x:.1f},{y:.1f}' for x, y in reais) + '" class="real"/>')
-    for (x, y), (_, v, r) in zip(xy[inicio:], pontos[inicio:]):
-        partes.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{4 if grande else 3}"/>')
-        if grande:
-            partes.append(f'<text x="{x - 6:.1f}" y="{y - 10:.1f}" text-anchor="end" class="rotulo">{r}: {curto(v)}</text>')
-    partes.append('</svg>')
-    return ''.join(partes)
+    marcados = []  # (instante ou None, horas pela regra antiga, views, rótulo)
+    antigas = [f for f in fotos if f.get('views') is not None and not f.get('instante')]
+    for i, f in enumerate(antigas):
+        horas = (idade_h - (hoje - date.fromisoformat(f['dia'])).days * 24) if idade_h is not None else None
+        marcados.append((datetime.fromisoformat(f['dia'] + 'T10:15:00+00:00'), horas, f['views'],
+                         datetime.fromisoformat(f['dia']).strftime('%d/%m')))
+    for m in medidas:
+        if m.get('views') is None:
+            continue
+        quando = datetime.fromisoformat(m['instante'])
+        horas = idade_h - (agora - quando).total_seconds() / 3600 if idade_h is not None else None
+        marcados.append((quando, horas, m['views'], quando.astimezone(brasilia).strftime('%d/%m %Hh')))
+    marcados.sort(key=lambda p: p[0])
+    if idade_h is None:
+        inicio = marcados[0][0] if marcados else None
+        return [((q - inicio).total_seconds() / 3600, v, r) for q, _, v, r in marcados]
+    return [(0.0, 0, 'publicado')] + [(h, v, r) for _, h, v, r in marcados if h >= 0]
 
 
 def idade_txt(horas):
@@ -147,16 +110,58 @@ const ABAS=['bombando24','completa24','completo','maisquentes','jafiz','ocultei'
 let aba='bombando24';
 const modo24=()=>aba==='completa24';
 const score=v=>modo24()?v.nota_24h:nicho?v.notas_painel[nicho]:v.nota_painel;
-const viewsDe=v=>modo24()?(v.views??v.views_busca):v.views;
+const viewsDe=v=>modo24()?v.views_48h:v.views;
 const categorias=['Conteúdo','Quem fala','Quem posta','Conteúdo + quem fala','Misto','Sem dados'];
 const classe=c=>'categoria-'+categorias.indexOf(c);
 const idade=h=>h==null?'—':h<48?Math.round(h)+' h':Math.floor(h/24)+' d '+Math.floor(h%24)+' h';
 const ORDENS=JSON.parse(document.getElementById('ordens').textContent);
-const MIN_VIEWS=JSON.parse(document.getElementById('min-views').textContent);
 const ordem=document.getElementById('ordem');
 const inverter=document.getElementById('direcao');
 const colunas=document.querySelectorAll('[data-ordem]');
-const prioridade=document.getElementById('prioridade');
+const minViews=document.getElementById('min-views-global');
+const minInscritos=document.getElementById('min-inscritos-global');
+const prefixoFiltro='youtube-bombando:filtro:';
+for(const campo of [minViews,minInscritos]){
+ try{const salvo=localStorage.getItem(prefixoFiltro+campo.id);if(salvo)campo.value=salvo;}catch{}
+}
+const viewsGerais=v=>v.views_48h??v.views??v.views_busca;
+// Filtro do topo: vale para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido sai.
+function passa(v, views=viewsGerais(v)){
+ const mv=minViews.valueAsNumber, mi=minInscritos.valueAsNumber;
+ if(Number.isFinite(mv)&&mv>0&&!(views!=null&&views>=mv))return false;
+ if(Number.isFinite(mi)&&mi>0&&!(v.inscritos!=null&&v.inscritos>=mi))return false;
+ return true;
+}
+function grafico(p, grande){
+ if(!p||p.length<2)return '<span class="muted">Sem histórico</span>';
+ const [w,h,esq,base,topo,dir]=grande?[520,240,84,204,34,20]:[140,44,4,40,6,8];
+ const xmax=Math.max(...p.map(q=>q[0]))||1, ymax=Math.max(...p.map(q=>q[1]))||1;
+ const xy=p.map(q=>[esq+q[0]*(w-esq-dir)/xmax, base-q[1]*(base-topo)/ymax]);
+ const f=n=>n.toFixed(1);
+ const desc=p.map(([x,v,r])=>`${r}: ${curto(v)} views com ${Math.round(x)} h`).join(', ');
+ const partes=[`<svg class="${grande?'cresc-g':'cresc'}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Crescimento das views: ${esc(desc)}">`];
+ if(grande){
+  for(const frac of [0,.5,1]){
+   const y=base-frac*(base-topo);
+   partes.push(`<line x1="${esq}" x2="${w-dir}" y1="${f(y)}" y2="${f(y)}" class="grade"/><text x="${esq-8}" y="${f(y+4)}" text-anchor="end">${curto(ymax*frac)}</text>`);
+  }
+  partes.push(`<text x="${esq}" y="${h-8}">0 h (publicado)</text><text x="${w-dir}" y="${h-8}" text-anchor="end">${Math.round(xmax)} h</text>`);
+ }
+ // Da publicação até a 1ª medição não há dado: tracejado (média). Depois, medições reais.
+ const inicio=p[0][2]==='publicado'?1:0;
+ if(inicio)partes.push(`<line x1="${f(xy[0][0])}" y1="${f(xy[0][1])}" x2="${f(xy[1][0])}" y2="${f(xy[1][1])}" class="estimado"/>`);
+ const reais=xy.slice(inicio);
+ if(reais.length>1)partes.push(`<polyline points="${reais.map(([x,y])=>f(x)+','+f(y)).join(' ')}" class="real"/>`);
+ reais.forEach(([x,y],i)=>{
+  partes.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${grande?4:3}"/>`);
+  // Rótulo só no último ponto e a cada 3, para não encavalar quando há várias medições por dia.
+  const j=i+inicio, ultimo=j===p.length-1;
+  if(grande&&(ultimo||reais.length<=4||i%3===0))partes.push(`<text x="${f(x-6)}" y="${f(y-10)}" text-anchor="end" class="rotulo">${esc(p[j][2])}: ${curto(p[j][1])}</text>`);
+ });
+ partes.push('</svg>');
+ return partes.join('');
+}
+const inscritosTxt=v=>v.inscritos==null?'inscritos não informados':curto(v.inscritos)+' inscritos';
 const notaMinima=document.getElementById('nota-minima');
 const collator=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
 const porId=new Map(data.videos.map(v=>[v.id,v]));
@@ -184,46 +189,49 @@ function acoesVideo(id){
   :`<button type="button" data-marca="feito">Já fiz</button><button type="button" data-marca="oculto">Ocultar dos destaques</button>`}</div>`;
 }
 function destaqueBolha(v){
- return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${vezes(v.fator_canal)} o canal · ${curto(v.views)} views</small>${acoesVideo(v.id)}</li>`;
+ return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${vezes(v.fator_canal)} o canal · ${curto(v.views)} views · nota ${fmt(v.nota_painel)}</small>${acoesVideo(v.id)}</li>`;
 }
 function destaqueQuente(v, grupo){
  const numeros=[['Views',curto(v.views)],['Idade',idade(v.idade_h)],['Views/h recentes',curto(v.velocidade_recente)],
-  ['× canal',vezes(v.fator_canal)],['Nota',fmt(v.notas_painel[grupo])],['Ganho 24h',curto(v.ganho_24h)],['Por quê',v.categoria||'—']];
- return `<article>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')}</small>
+  ['× canal',vezes(v.fator_canal)],['Nota',fmt(v.notas_painel[grupo])],['Ganho 24h',curto(v.ganho_24h)],['Inscritos',curto(v.inscritos)],['Por quê',v.categoria||'—']];
+ return `<article>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)}</small>
  ${acoesVideo(v.id)}<dl class="numeros">${numeros.map(([rotulo,valor])=>`<div><dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl>
- ${v.grafico}<p class="legenda-g">Tracejado até a 1ª medição · linha cheia para medições diárias</p></article>`;
+ ${grafico(v.pontos,true)}<p class="legenda-g">Tracejado até a 1ª medição · linha cheia para medições reais</p></article>`;
 }
 function destaqueRecente(v){
- const numeros=[['Views',curto(v.views??v.views_busca)],['Idade',idade(v.idade_h)],['Views/h',curto(v.ritmo_24h)],
-  ['× canal',vezes(v.fator_canal)],['Views ÷ inscritos',vezes(v.multiplicador)],['Por quê',v.categoria||'—']];
- return `<article>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')}</small>
- ${acoesVideo(v.id)}<dl class="numeros">${numeros.map(([rotulo,valor])=>`<div><dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl></article>`;
+ const ganho=v.ganho_medida==null?'—':`+${curto(v.ganho_medida)} em ${Math.round(v.horas_medida)} h`;
+ const numeros=[['Views',curto(v.views_48h)],['Idade',idade(v.idade_h)],['Views/h agora',curto(v.ritmo_agora)],
+  ['Views/h desde a publicação',curto(v.ritmo_desde)],['Desde a medição anterior',ganho],['Inscritos',curto(v.inscritos)],
+  ['Views ÷ inscritos',vezes(v.multiplicador)],['× canal',vezes(v.fator_canal)],['Nota',fmt(v.nota_24h)],['Por quê',v.categoria||'—']];
+ return `<article>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)}</small>
+ ${acoesVideo(v.id)}<dl class="numeros">${numeros.map(([rotulo,valor])=>`<div><dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl>
+ ${grafico(v.pontos,true)}<p class="legenda-g">Cada ponto é uma medição (06h, 12h e 19h)</p></article>`;
 }
 function destaqueMarcado(v){
- return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${curto(v.views??v.views_busca)} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
+ return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
 }
 function vagas(ids, limite){
- return ids.filter(id=>!marcas.has(id)).slice(0,limite).map(id=>porId.get(id));
+ return ids.filter(id=>!marcas.has(id)).map(id=>porId.get(id)).filter(v=>v&&passa(v)).slice(0,limite);
 }
 function renderDestaques(){
  const bolha=vagas(data.destaques.bolha,10);
  document.getElementById('bolha').innerHTML=bolha.map(destaqueBolha).join('');
  const vazio=document.getElementById('bolha-vazio');
  vazio.hidden=bolha.length>0;
- vazio.textContent=data.destaques.bolha.length?'Todos os vídeos elegíveis estão marcados.':'Nenhum vídeo atingiu esse corte.';
+ vazio.textContent=data.destaques.bolha.length?'Todos os vídeos elegíveis estão marcados ou abaixo dos mínimos do topo.':'Nenhum vídeo atingiu esse corte.';
  for(const painel of document.querySelectorAll('[data-quentes]')){
   const grupo=painel.dataset.quentes;
   const ids=data.destaques.quentes[grupo];
   painel.innerHTML=vagas(ids,3).map(v=>destaqueQuente(v,grupo)).join('')
-    ||(ids.length?'<p class="muted">Todos os vídeos elegíveis estão marcados.</p>':'<p class="muted">Aguardando medições.</p>');
+    ||(ids.length?'<p class="muted">Todos os vídeos elegíveis estão marcados ou abaixo dos mínimos do topo.</p>':'<p class="muted">Aguardando medições.</p>');
  }
  for(const painel of document.querySelectorAll('[data-recentes]')){
   const ids=data.destaques.recentes[painel.dataset.recentes];
-  painel.innerHTML=vagas(ids,3).map(destaqueRecente).join('')||'<p class="muted">Todos os vídeos elegíveis estão marcados.</p>';
+  painel.innerHTML=vagas(ids,3).map(destaqueRecente).join('')||'<p class="muted">Todos os vídeos elegíveis estão marcados ou abaixo dos mínimos do topo.</p>';
  }
  for(const estado of Object.keys(estadosMarca)){
   const ids=[...marcas].filter(([,e])=>e===estado).map(([id])=>id);
-  document.getElementById('lista-'+estado).innerHTML=ids.map(id=>destaqueMarcado(porId.get(id)||{id,titulo:id})).join('');
+  document.getElementById('lista-'+estado).innerHTML=ids.map(id=>destaqueMarcado(porId.get(id)||{id,titulo:data.titulos[id]||id})).join('');
   document.getElementById('vazio-'+estado).hidden=ids.length>0;
   document.getElementById('conta-'+estado).textContent=ids.length;
  }
@@ -266,7 +274,7 @@ function atualizarOrdem(){
  const coluna=chave==='novos'?'idade_h':chave==='velocidade'?'velocidade_recente':chave;
  const direcaoColuna=chave==='novos'?-direcao:direcao;
  document.getElementById('explica').textContent=modo24()&&chave==='nota'?NOTA_24H:ORDENS[chave][1];
- rotuloRitmo.nodeValue=modo24()?'Views/h desde a publicação ':'Views/h recentes ';
+ rotuloRitmo.nodeValue=modo24()?'Views/h agora ':'Views/h recentes ';
  inverter.textContent=direcao===1?'↑':'↓';
  inverter.setAttribute('aria-label',direcao===1?'Crescente. Inverter ordem':'Decrescente. Inverter ordem');
  for(const botao of colunas){
@@ -283,24 +291,23 @@ function ordenar(chave){
  direcao=mesma?-direcao:(chave==='titulo'?1:-1);
  render();
 }
-function abrir(id){const v=porId.get(id);const d=document.getElementById('janela');document.getElementById('janela-corpo').innerHTML=`<h3>${esc(v.titulo)}</h3><p class="muted">${esc(v.canal||'')} · idade ${idade(v.idade_h)} · ${fmt(v.views)} views · ${fmt(v.velocidade_recente)} views/h recentes</p>${v.grafico}<p class="muted"><small>Tracejado: da publicação até a 1ª medição (só a média, sem pontos no meio). Linha cheia: medições diárias às 07:15.</small></p>`;d.showModal();}
+function abrir(id){const v=porId.get(id);const d=document.getElementById('janela');document.getElementById('janela-corpo').innerHTML=`<h3>${esc(v.titulo)}</h3><p class="muted">${esc(v.canal||'')} · idade ${idade(v.idade_h)} · ${fmt(v.views)} views · ${fmt(v.velocidade_recente)} views/h recentes · ${inscritosTxt(v)}</p>${grafico(v.pontos,true)}<p class="muted"><small>Tracejado: da publicação até a 1ª medição (só a média, sem pontos no meio). Linha cheia: medições reais. Rodadas às 06h, 12h e 19h; vídeos de até 48 h são medidos em todas, os demais uma vez por dia.</small></p>`;d.showModal();}
 function porque(){
  const resumo=nicho?data.porque.nichos[nicho]:data.porque.geral;
  document.getElementById('conclusao').textContent=resumo.conclusao;
  document.getElementById('distribuicao').innerHTML=resumo.categorias.filter(c=>c.pct_views>0).map(c=>`<span class="${classe(c.categoria)}" style="width:${c.pct_views}%" title="${esc(c.categoria)}: ${fmt(c.pct_views)}% das views"></span>`).join('');
  document.getElementById('legenda').innerHTML=resumo.categorias.map(c=>`<li><span class="chip ${classe(c.categoria)}">${esc(c.categoria)}</span> ${fmt(c.pct_views)}% das views (${fmt(c.views)}) · ${fmt(c.pct_videos)}% dos vídeos (${c.videos})</li>`).join('');
 }
-const NOTA_24H='Só vídeos com menos de 24 h: ln(1 + views/h desde a publicação) + ln(1 + views ÷ inscritos). Sinal de largada; ainda não há duas medições.';
+const NOTA_24H='Só vídeos com menos de 48 h: ln(1 + views/h agora) + ln(1 + views ÷ inscritos). “Agora” é o ritmo entre as duas últimas medições (06h, 12h e 19h); sem duas medições, vale views/h desde a publicação.';
 const rotuloRitmo=document.querySelector('[data-ordem="velocidade_recente"]').firstChild;
 function render(){
  const key=ordem.value;
- document.getElementById('titulo-tabela').textContent=modo24()?'Todos os vídeos das últimas 24 h':'Vídeos em acompanhamento';
- prioridade.closest('label').hidden=modo24();
+ document.getElementById('titulo-tabela').textContent=modo24()?'Todos os vídeos das últimas 48 h':'Vídeos em acompanhamento';
  const minimo=notaMinima.valueAsNumber;
  const val=v=>key==='nota'?score(v):key==='novos'?(v.idade_h==null?null:-v.idade_h)
    :key==='views'?viewsDe(v):modo24()&&key==='velocidade_recente'?v.ritmo_24h:v[key];
  const list=data.videos.filter(v=>(!nicho||v.nichos.includes(nicho))&&
-   (modo24()?v.nota_24h!=null:(!prioridade.checked||(!v.indisponivel&&v.views>MIN_VIEWS)))&&
+   (modo24()?v.nota_24h!=null:!v.indisponivel)&&passa(v,viewsDe(v))&&
    (!Number.isFinite(minimo)||(score(v)!=null&&score(v)>=minimo))).sort((a,b)=>{
    if(Boolean(a.indisponivel)!==Boolean(b.indisponivel))return a.indisponivel-b.indisponivel;
    const x=val(a),y=val(b);
@@ -308,7 +315,7 @@ function render(){
    return direcao*(key==='titulo'?collator.compare(x,y):x-y);
  });
  atualizarOrdem();
- document.getElementById('lista').innerHTML=list.map(v=>`<tr><td>${images?miniatura(v):''}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')}${v.indisponivel?' · Indisponível':''}</small>${acoesVideo(v.id)}</td><td data-label="Idade">${idade(v.idade_h)}</td><td data-label="Views">${fmt(viewsDe(v))}</td><td data-label="${modo24()?'Views/h desde a publicação':'Views/h recentes'}">${fmt(modo24()?v.ritmo_24h:v.velocidade_recente)}${key==='velocidade'?`<small class="motivo">${fmt(v.velocidade)} desde a publicação</small>`:''}</td><td data-label="Ganho 24h">${fmt(v.ganho_24h)}</td><td data-label="Multiplicador">${vezes(v.multiplicador)}</td><td data-label="× canal">${vezes(v.fator_canal)}</td><td data-label="Por quê"><span class="chip ${classe(v.categoria)}" title="${esc(v.motivo)}">${esc(v.categoria)}</span><small class="motivo">${esc(v.motivo)}${v.trecho_convidado?` · trecho: “${esc(v.trecho_convidado)}”`:v.trecho_pessoa?` · trecho: “${esc(v.trecho_pessoa)}”`:""}</small></td><td data-label="Nota">${fmt(score(v))}</td><td data-label="Crescimento"><button class="vergrafico" data-grafico="${esc(v.id)}" title="Abrir o gráfico de crescimento">${v.sparkline}<small>ver gráfico</small></button></td></tr>`).join('');
+ document.getElementById('lista').innerHTML=list.map(v=>`<tr><td>${images?miniatura(v):''}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')}${v.indisponivel?' · Indisponível':''}</small>${acoesVideo(v.id)}</td><td data-label="Inscritos">${curto(v.inscritos)}</td><td data-label="Idade">${idade(v.idade_h)}</td><td data-label="Views">${fmt(viewsDe(v))}</td><td data-label="${modo24()?'Views/h agora':'Views/h recentes'}">${fmt(modo24()?v.ritmo_24h:v.velocidade_recente)}${key==='velocidade'||modo24()?`<small class="motivo">${fmt(modo24()?v.ritmo_desde:v.velocidade)} desde a publicação</small>`:''}</td><td data-label="Ganho 24h">${fmt(v.ganho_24h)}</td><td data-label="Multiplicador">${vezes(v.multiplicador)}</td><td data-label="× canal">${vezes(v.fator_canal)}</td><td data-label="Por quê"><span class="chip ${classe(v.categoria)}" title="${esc(v.motivo)}">${esc(v.categoria)}</span><small class="motivo">${esc(v.motivo)}${v.trecho_convidado?` · trecho: “${esc(v.trecho_convidado)}”`:v.trecho_pessoa?` · trecho: “${esc(v.trecho_pessoa)}”`:""}</small></td><td data-label="Nota">${fmt(score(v))}</td><td data-label="Crescimento"><button class="vergrafico" data-grafico="${esc(v.id)}" title="Abrir o gráfico de crescimento">${grafico(v.pontos,false)}<small>ver gráfico</small></button></td></tr>`).join('');
  document.getElementById('vazio').hidden=list.length>0;
  const terms=nicho?data.assuntos.nichos[nicho]||[]:data.assuntos.geral;
  document.getElementById('termos').innerHTML=terms.length?terms.map(t=>`<div class="term">${esc(t.termo)} <small>${fmt(t.peso)} views/h</small><div class="bar"><span style="width:${100*t.peso/terms[0].peso}%"></span></div></div>`).join(''):'<p class="muted">Ainda não há velocidade suficiente para destacar assuntos.</p>';
@@ -319,7 +326,14 @@ document.querySelectorAll('[data-nicho]').forEach(b=>b.addEventListener('click',
 ordem.addEventListener('change',()=>{direcao=ordem.value==='titulo'?1:-1;render()});
 inverter.addEventListener('click',()=>ordenar(ordem.value));
 colunas.forEach(b=>b.addEventListener('click',()=>ordenar(b.dataset.ordem)));
-prioridade.addEventListener('change',render);
+for(const campo of [minViews,minInscritos])campo.addEventListener('input',()=>{
+ try{if(campo.value)localStorage.setItem(prefixoFiltro+campo.id,campo.value);else localStorage.removeItem(prefixoFiltro+campo.id);}catch{}
+ render();renderDestaques();
+});
+document.getElementById('limpar-filtros').addEventListener('click',()=>{
+ for(const campo of [minViews,minInscritos]){campo.value='';try{localStorage.removeItem(prefixoFiltro+campo.id);}catch{}}
+ render();renderDestaques();
+});
 notaMinima.addEventListener('input',render);
 document.querySelector('main').addEventListener('click',e=>{
  const botao=e.target.closest('[data-marca], [data-grafico]');
@@ -355,6 +369,7 @@ deHash();
 ORDENS = {
     'nota': ('Nota', 'Combina o ritmo desde a publicação, o alcance acima do tamanho do canal e o ritmo medido nos últimos dias. Ganham pontos os vídeos que aceleraram ou que continuam com procura mesmo depois de mais tempo no ar.'),
     'titulo': ('Título', 'Ordem alfabética pelo título do vídeo.'),
+    'inscritos': ('Inscritos', 'Inscritos do canal na última medição (ou no cache do canal).'),
     'idade_h': ('Idade', 'Tempo desde a publicação. Começa pelos mais antigos.'),
     'velocidade_recente': ('Views/h recentes', 'Média entre as medições de até três dias, com a última feita hoje ou ontem. O travessão indica falta de medições recentes.'),
     'velocidade': ('Views/h desde a publicação', 'Views totais divididas pelas horas desde a publicação.'),
@@ -371,20 +386,24 @@ LIMITES = (
     ('por_nicho_24h', 'Resultados da busca “enviados hoje”, por nicho'),
     ('dias_acompanhar', 'Dias que cada vídeo descoberto é acompanhado'),
     ('max_detalhes_por_rodada', 'Vídeos consultados por rodada (views do dia)'),
+    ('max_recentes_por_rodada', 'Vídeos de até 48 h medidos de novo por rodada'),
+    ('intervalo_recentes_h', 'Horas mínimas entre duas medições do mesmo vídeo recente'),
+    ('janela_recentes_h', 'Janela da seção Bombando, em horas'),
+    ('painel_min_views', 'Views mínimas para um vídeo fora da janela ficar no painel'),
     ('max_canais_por_rodada', 'Canais consultados por rodada (mediana do canal)'),
     ('pausa_s', 'Pausa entre consultas ao YouTube, em segundos'),
     ('regiao', 'Região pedida ao YouTube'),
 )
 
 DICAS = (
-    'Como ler: <strong>Bombando 24 h</strong> é largada (vídeos de hoje, sem histórico); '
+    'Como ler: <strong>Bombando 48 h</strong> é largada (vídeos de até 2 dias, medidos 3 vezes por dia); '
     '<strong>Mais quentes</strong> é tendência (vários dias de medição); '
     '<strong>Furaram a bolha</strong> (em Bombando completo) mostra canais pequenos e médios acima do próprio normal: '
     'o melhor sinal de que o assunto, e não o canal, puxou as views.',
-    'Um vídeo forte nas 24 h que amanhã ainda aparece em Mais quentes confirmou: é o melhor candidato a virar pauta.',
+    'Um vídeo forte nas 48 h com “views/h agora” acima do “desde a publicação” está acelerando: é o melhor candidato a virar pauta.',
     '“Já fiz” e “Ocultei” ficam guardados só neste navegador. Em outro navegador ou computador as listas começam vazias.',
     'Na tabela, clique no nome da coluna para ordenar; clique de novo para inverter. “Nota mínima” corta o ruído; '
-    'desmarque “Mais de 50 mil views” para ver os pequenos.',
+    'os campos <strong>Views mínimas</strong> e <strong>Inscritos mínimos</strong>, no topo, valem para todas as abas e ficam guardados neste navegador.',
     'O endereço de cada aba pode virar favorito (ex.: <code>#bombando24</code>, <code>#jafiz</code>).',
     'Para mudar nichos ou limites, edite <code>config.json</code>: cada nicho tem <code>nome</code>, <code>busca</code> '
     '(o texto pesquisado) e <code>ativo</code>. Use <code>"ativo": false</code> para pausar um nicho sem perder o histórico.',
@@ -402,11 +421,38 @@ def dicas(config):
     limites = ''.join(f'<dt>{html.escape(rotulo)}</dt><dd><code>{html.escape(chave)}</code> = {html.escape(str(config[chave]))}</dd>'
                       for chave, rotulo in LIMITES if chave in config)
     return (f'<h3>Dicas</h3><ul>{"".join(f"<li>{d}</li>" for d in DICAS)}</ul>'
-            '<h3>Quando atualiza</h3><p>Todo dia às 07:15, pelo timer <code>youtube-bombando.timer</code>. '
-            'Cada vídeo ganha uma medição por dia; a rodada respeita o lock e o teto de consultas.</p>'
+            '<h3>Quando atualiza</h3><p>Três rodadas por dia, às 06:00, 12:00 e 19:00, pelo timer <code>youtube-bombando.timer</code>. '
+            'Cada vídeo ganha uma foto por dia (a primeira medição do dia); os de até 48 h são medidos de novo em toda rodada, '
+            'com teto próprio. A rodada respeita o lock e os tetos de consultas.</p>'
             + (f'<h3>Limites atuais</h3><dl>{limites}</dl>' if limites else '')
             + (f'<h3>Nichos ({len(nichos)})</h3><table><thead><tr><th>Nicho</th><th>Busca no YouTube</th><th>Estado</th></tr></thead><tbody>{linhas}</tbody></table>' if nichos else '')
             + '<p class="muted">Esta aba só mostra a configuração. Para mudar, edite <code>config.json</code>; vale na próxima rodada.</p>')
+
+
+def enxugar(dados, min_views):
+    """Tira do painel o que não ajuda a decidir; as métricas já foram calculadas com tudo.
+
+    Fica: vídeo da janela de 48 h, vídeo com views >= min_views e a reserva dos mais quentes
+    de cada nicho. Sai: indisponível, nunca medido, pequeno e fora da janela. Dos que saem
+    fica só o título, para as listas "Já fiz" e "Ocultei"."""
+    reserva = {i for ids in dados['destaques']['quentes'].values() for i in ids[:RESERVA_QUENTES]}
+    ficam, titulos = [], {}
+    for v in dados['videos']:
+        if not v['indisponivel'] and (v.get('nota_24h') is not None or v['id'] in reserva
+                                      or (v['views'] is not None and v['views'] >= min_views)):
+            for campo in FORA_DO_PAINEL:
+                v.pop(campo, None)
+            ficam.append(v)
+        else:
+            titulos[v['id']] = v['titulo']
+    dados['videos'] = ficam
+    dados['titulos'] = titulos
+    dados['cortados'] = len(titulos)
+    mantidos = {v['id'] for v in ficam}
+    destaques = dados['destaques']
+    destaques['bolha'] = [i for i in destaques['bolha'] if i in mantidos]
+    for chave in ('quentes', 'recentes'):
+        destaques[chave] = {n: [i for i in ids if i in mantidos] for n, ids in destaques[chave].items()}
 
 
 def cabecalho_ordenavel(chave, rotulo=None):
@@ -427,8 +473,8 @@ def gerar(dados, pasta, agora):
         video['notas_painel'] = {nicho: 2 * math.asinh(nota / 2) + bonus
                                 for nicho, nota in video['notas'].items()}
         video['nota_painel'] = max(video['notas_painel'].values(), default=None)
-        video['sparkline'] = crescimento(video['fotos'], video.get('idade_h'), agora)
-        video['grafico'] = crescimento(video['fotos'], video.get('idade_h'), agora, grande=True)
+        video['pontos'] = [[round(h, 1), v, r] for h, v, r in
+                           pontos_crescimento(video['fotos'], video.get('idade_h'), agora, video.get('medidas', ()))]
     bolha = furaram_bolha(dados['videos'], minimo_views=MIN_VIEWS)
     quentes = {}
     for nicho in dados['nichos']:
@@ -436,12 +482,14 @@ def gerar(dados, pasta, agora):
         ordenados = sorted(grupo, key=lambda v: (-v['notas_painel'][nicho], v['id']))
         quentes[nicho] = [v['id'] for v in ordenados]
     recentes = {}
+    janela = (dados.get('config') or {}).get('janela_recentes_h', JANELA_RECENTES_H)
     for video in dados['videos']:
-        video.update(ultimas_24h(video, agora) or dict(ritmo_24h=None, nota_24h=None))
+        video.update(ultimas_24h(video, agora, janela) or dict(ritmo_24h=None, nota_24h=None))
     for nicho in dados['nichos']:
         grupo = [v for v in dados['videos'] if nicho in v['nichos'] and v['nota_24h'] is not None]
         recentes[nicho] = [v['id'] for v in sorted(grupo, key=lambda v: (-v['nota_24h'], v['id']))]
     dados['destaques'] = dict(bolha=[v['id'] for v in bolha], quentes=quentes, recentes=recentes)
+    enxugar(dados, (dados.get('config') or {}).get('painel_min_views', 1000))
     serializado = json.dumps(dados, ensure_ascii=False, allow_nan=False)
     seguro = serializado.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
     chips = '<button data-nicho="" aria-pressed="true">Todos</button>' + ''.join(
@@ -454,12 +502,12 @@ def gerar(dados, pasta, agora):
         f'<section class="hot-nicho"><h3>{html.escape(n)}</h3>'
         f'<div class="hot" data-recentes="{html.escape(n, quote=True)}" tabindex="-1"></div></section>'
         for n, ids in recentes.items() if ids)
-    total_24h = sum(1 for v in dados['videos'] if v['nota_24h'] is not None)
+    total_24h = sum(1 for v in dados['videos'] if v.get('nota_24h') is not None)
     dicas_html = dicas(dados.get('config') or {})
     opcoes = ''.join(f'<option value="{chave}">{html.escape(rotulo)}</option>'
                      for chave, (rotulo, _) in ORDENS.items())
     colunas = ''.join(cabecalho_ordenavel(chave, rotulo) for chave, rotulo in (
-        ('titulo', 'Vídeo / canal'), ('idade_h', None), ('views', None), ('velocidade_recente', None),
+        ('titulo', 'Vídeo / canal'), ('inscritos', None), ('idade_h', None), ('views', None), ('velocidade_recente', None),
         ('ganho_24h', 'Ganho 24h'), ('multiplicador', None), ('fator_canal', None)))
     rodada = dados.get('rodada') or {}
     erros = rodada.get('erros', [])
@@ -467,27 +515,28 @@ def gerar(dados, pasta, agora):
     erro_html = '<details><summary>Ocorrências da rodada</summary><ul>' + ''.join(f'<li>{html.escape(e)}</li>' for e in erros) + '</ul></details>' if erros else ''
     pagina = f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube bombando</title><style>{CSS}</style></head>
 <body><main><header><h1>YouTube bombando</h1><p class="muted">Descubra os assuntos que ganham força nos seus nichos.</p><p>Última rodada: {html.escape(data_local(rodada.get('instante')))} · {len(dados['videos'])} vídeos acompanhados · <span class="status">{status}</span>{' · Dados de exemplo (fixtures)' if rodada.get('fixtures') else ''}</p>{erro_html}</header>
-<nav class="abas" aria-label="Abas do painel"><a href="#bombando24" data-aba="bombando24">Bombando 24 h</a><a href="#completa24" data-aba="completa24">24 h completa <small>{total_24h}</small></a><a href="#completo" data-aba="completo">Bombando completo</a><a href="#maisquentes" data-aba="maisquentes">Mais quentes</a><a href="#jafiz" data-aba="jafiz">Já fiz <small id="conta-feito">0</small></a><a href="#ocultei" data-aba="ocultei">Ocultei <small id="conta-oculto">0</small></a><a href="#dicas" data-aba="dicas">Dicas e configurações</a></nav>
+<nav class="abas" aria-label="Abas do painel"><a href="#bombando24" data-aba="bombando24">Bombando 48 h</a><a href="#completa24" data-aba="completa24">48 h completa <small>{total_24h}</small></a><a href="#completo" data-aba="completo">Bombando completo</a><a href="#maisquentes" data-aba="maisquentes">Mais quentes</a><a href="#jafiz" data-aba="jafiz">Já fiz <small id="conta-feito">0</small></a><a href="#ocultei" data-aba="ocultei">Ocultei <small id="conta-oculto">0</small></a><a href="#dicas" data-aba="dicas">Dicas e configurações</a></nav>
+<div class="controls limites filtros-topo" role="group" aria-label="Mínimos para todas as abas"><label>Views mínimas <input type="number" id="min-views-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>Inscritos mínimos <input type="number" id="min-inscritos-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><button type="button" id="limpar-filtros">Limpar mínimos</button><small class="muted">Valem para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido fica de fora.</small></div>
 <p id="aviso-marcacao" class="aviso-marcacao" role="status"></p><p id="erro-marcacao" class="erro-marcacao" role="alert" hidden>O navegador bloqueou o armazenamento. As marcações valem até fechar ou recarregar a página.</p>
-<section aria-labelledby="ultimas24" data-abas="bombando24"><h2 id="ultimas24">Bombando nas últimas 24 h</h2><p class="muted">Vídeos publicados há menos de 24 horas, achados pela busca “enviados hoje” de cada nicho, que vem ordenada por views. A ordem aqui segue as views por hora desde a publicação, com peso para views acima dos inscritos. Ainda não há histórico, então este é um sinal de largada, não de tendência. A lista inteira está na aba <a href="#completa24">24 h completa</a>.</p>{grupos_recentes or '<p class="muted">Nenhum vídeo das últimas 24 h com views medidas nesta rodada.</p>'}</section>
+<section aria-labelledby="ultimas24" data-abas="bombando24"><h2 id="ultimas24">Bombando nas últimas 48 h</h2><p class="muted">Vídeos publicados há menos de 48 horas, achados pela busca “enviados hoje” de cada nicho. Eles são medidos em todas as rodadas (06h, 12h e 19h), então dá para ver se ainda estão crescendo: “views/h agora” é o ritmo entre as duas últimas medições. A nota soma esse ritmo e as views acima dos inscritos. A lista inteira está na aba <a href="#completa24">48 h completa</a>.</p>{grupos_recentes or '<p class="muted">Nenhum vídeo das últimas 48 h com views medidas.</p>'}</section>
 <section aria-labelledby="furaram" data-abas="completo"><h2 id="furaram">10 vídeos que furaram a bolha</h2><p class="muted">Canais pequenos e médios com mais de 50 mil views e pelo menos 3× a mediana de views do próprio canal.</p>
 <p><a href="#videos">Ver todos os vídeos</a> · <a href="#maisquentes">Ver os mais quentes por nicho</a></p>
 <ol id="bolha" class="bolha" tabindex="-1"></ol><p id="bolha-vazio" class="muted" hidden></p></section>
 <section aria-labelledby="videos" data-abas="completa24 completo"><h2 id="videos"><span id="titulo-tabela">Vídeos em acompanhamento</span></h2>
 <nav class="controls chips" aria-label="Filtrar por nicho">{chips}</nav>
-<div class="controls limites"><label><input type="checkbox" id="prioridade" checked> Mais de 50 mil views</label><label>Nota mínima <input type="number" id="nota-minima" step="any"></label><button id="imagens" aria-pressed="true">Ocultar miniaturas</button></div>
+<div class="controls limites"><label>Nota mínima <input type="number" id="nota-minima" step="any"></label><button id="imagens" aria-pressed="true">Ocultar miniaturas</button></div>
 <div class="controls"><label for="ordem">Ordenar por</label><select id="ordem">{opcoes}</select><button id="direcao" class="direcao" type="button" aria-label="Inverter ordem">↓</button></div>
 <p id="explica" class="explica" aria-live="polite"></p><details class="opcoes"><summary>O que cada opção de ordenação quer dizer</summary><dl>{''.join(f'<dt>{html.escape(t)}</dt><dd>{html.escape(d)}</dd>' for t, d in ORDENS.values())}</dl></details>
-<p id="contagem" class="muted" aria-live="polite"></p><table class="videos"><thead><tr>{colunas}<th scope="col">Por quê</th>{cabecalho_ordenavel('nota')}<th scope="col">Crescimento</th></tr></thead><tbody id="lista"></tbody></table><p id="vazio" class="empty" hidden>Nenhum vídeo atende aos filtros. Ajuste a nota mínima ou o corte de views.</p></section>
+<p id="contagem" class="muted" aria-live="polite"></p><table class="videos"><thead><tr>{colunas}<th scope="col">Por quê</th>{cabecalho_ordenavel('nota')}<th scope="col">Crescimento</th></tr></thead><tbody id="lista"></tbody></table><p id="vazio" class="empty" hidden>Nenhum vídeo atende aos filtros. Ajuste a nota mínima ou os mínimos do topo.</p></section>
 <section aria-labelledby="assuntos" data-abas="completo"><h2 id="assuntos">Assuntos em alta</h2><div class="terms" id="termos"></div></section>
 <section aria-labelledby="porque" data-abas="completo"><h2 id="porque">Por que bombou?</h2><p class="muted">Sinais de conteúdo, canal e convidado. Percentuais consideram vídeos disponíveis com views confirmadas no nicho selecionado.</p><div id="distribuicao" class="distribuicao" aria-label="Distribuição das views por categoria"></div><ul id="legenda" class="legenda"></ul><p id="conclusao" aria-live="polite"></p></section>
 <section aria-labelledby="quentes" data-abas="maisquentes"><h2 id="quentes">3 vídeos mais quentes de cada nicho</h2><p class="muted">Os melhores pela nota de cada nicho, com miniatura, métricas e histórico de views. Aqui entram vídeos de qualquer volume de views.</p><p class="muted">Marcados como feitos ou ocultos saem daqui e ficam nas abas <a href="#jafiz">Já fiz</a> e <a href="#ocultei">Ocultei</a>.</p>{grupos_quentes or '<p class="muted">Aguardando a primeira coleta.</p>'}</section>
 <section aria-labelledby="t-feito" data-abas="jafiz"><h2 id="t-feito">Já fiz</h2><p class="muted">Vídeos que você marcou como feitos. Eles saem dos destaques; “Voltar aos destaques” desfaz.</p><p id="vazio-feito" class="muted">Nenhum vídeo marcado como feito.</p><ol id="lista-feito" class="bolha" data-lista-marca tabindex="-1"></ol></section>
 <section aria-labelledby="t-oculto" data-abas="ocultei"><h2 id="t-oculto">Ocultei</h2><p class="muted">Vídeos que você tirou dos destaques sem fazer. “Voltar aos destaques” desfaz.</p><p id="vazio-oculto" class="muted">Nenhum vídeo oculto.</p><ol id="lista-oculto" class="bolha" data-lista-marca tabindex="-1"></ol></section>
 <section aria-labelledby="t-dicas" data-abas="dicas" class="dicas"><h2 id="t-dicas">Dicas e configurações</h2>{dicas_html}</section>
-<footer>— indica dado ainda não disponível. Miniaturas vêm do YouTube (internet). Links abrem o YouTube.</footer><noscript>Ative JavaScript para ver os destaques e consultar a tabela.</noscript></main>
+<footer>— indica dado ainda não disponível. {dados.get('cortados', 0)} vídeos sem views medidas ou com menos de {curto((dados.get('config') or {}).get('painel_min_views', 1000))} views fora das 48 h ficam fora do painel (seguem no banco). Miniaturas vêm do YouTube (internet). Links abrem o YouTube.</footer><noscript>Ative JavaScript para ver os destaques e consultar a tabela.</noscript></main>
 <dialog id="janela" aria-label="Gráfico de crescimento"><div id="janela-corpo"></div><button id="fechar">Fechar</button></dialog>
-<script id="min-views" type="application/json">{MIN_VIEWS}</script><script id="ordens" type="application/json">{json.dumps(ORDENS, ensure_ascii=False).replace('<', '\\u003c')}</script><script id="dados" type="application/json">{seguro}</script><script>{JS}</script></body></html>'''
+<script id="ordens" type="application/json">{json.dumps(ORDENS, ensure_ascii=False).replace('<', '\\u003c')}</script><script id="dados" type="application/json">{seguro}</script><script>{JS}</script></body></html>'''
     for destino, conteudo in [(pasta / 'dados.json', serializado), (pasta / 'index.html', pagina),
                               (historico / (agora.date().isoformat() + '.html'), pagina)]:
         temporario = destino.with_suffix(destino.suffix + '.tmp')
