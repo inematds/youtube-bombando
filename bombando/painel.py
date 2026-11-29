@@ -208,7 +208,7 @@ function destaqueRecente(v){
  ${grafico(v.pontos,true)}<p class="legenda-g">Cada ponto é uma medição (06h, 12h e 19h)</p></article>`;
 }
 function destaqueMarcado(v){
- return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
+ return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
 }
 function vagas(ids, limite){
  return ids.filter(id=>!marcas.has(id)).map(id=>porId.get(id)).filter(v=>v&&passa(v)).slice(0,limite);
