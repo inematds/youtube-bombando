@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import math
 
-from .metricas import JANELA_RECENTES_H, bonus_relevancia, furaram_bolha, ultimas_24h, velocidade_recente
+from .metricas import sugestoes, JANELA_RECENTES_H, bonus_relevancia, furaram_bolha, ultimas_24h, velocidade_recente
 
 MIN_VIEWS = 50_000
 RESERVA_QUENTES = 10  # vídeos por nicho mantidos no painel mesmo abaixo do corte de views
@@ -92,6 +92,7 @@ button,select{font:inherit;background:var(--surface);color:var(--text);border:1p
 .abas a[aria-current=page]{background:var(--accent);color:#1a1206;border-color:var(--accent)}.abas small{color:inherit;opacity:.75;font-variant-numeric:tabular-nums}
 .dicas dl{display:grid;grid-template-columns:minmax(10rem,max-content) 1fr;gap:8px 24px}.dicas dt{color:var(--muted)}.dicas dd{margin:0;overflow-wrap:anywhere}.dicas code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.875em;background:var(--surface);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}.dicas li{margin:8px 0;max-width:80ch}.dicas table{border-collapse:collapse;font-size:14px;width:100%}.dicas td,.dicas th{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 @media(max-width:650px){.dicas dl{grid-template-columns:1fr}.dicas dd{margin-bottom:8px}}
+.hot .pauta,.pauta{font-size:1.15rem;color:var(--text);margin:8px 0 12px}.motivos-pauta{padding-left:20px;margin:10px 0;font-size:14px}.motivos-pauta li{margin:4px 0}
 .erro-marcacao{color:var(--accent)}.videos .acoes-video{clear:both}
 @media(pointer:coarse){.acoes-video button{min-height:44px}}
 '''
@@ -106,7 +107,7 @@ const compacto=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFraction
 const fmt=n=>n==null?'—':formato.format(n);
 const curto=n=>n==null?'—':compacto.format(n);
 const vezes=n=>n==null?'—':fmt(n)+'×';
-const ABAS=['bombando24','completa24','completo','maisquentes','jafiz','ocultei','dicas'];
+const ABAS=['sugestoes','bombando24','completa24','completo','maisquentes','jafiz','ocultei','dicas'];
 let aba='bombando24';
 const modo24=()=>aba==='completa24';
 const score=v=>modo24()?v.nota_24h:nicho?v.notas_painel[nicho]:v.nota_painel;
@@ -207,6 +208,25 @@ function destaqueRecente(v){
  ${acoesVideo(v.id)}<dl class="numeros">${numeros.map(([rotulo,valor])=>`<div><dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl>
  ${grafico(v.pontos,true)}<p class="legenda-g">Cada ponto é uma medição (06h, 12h e 19h)</p></article>`;
 }
+function motivosPauta(s,v){
+ const m=[];
+ if(v.fator_canal!=null&&v.fator_canal>=2)m.push(`${vezes(v.fator_canal)} o normal do canal: o assunto puxou, não o tamanho do canal`);
+ else if(v.categoria)m.push(`Sinal de ${v.categoria.toLowerCase()}: ${v.motivo||''}`);
+ if(s.acelerando)m.push(`Acelerando: ${curto(v.ritmo_agora)} views/h agora, contra ${curto(v.ritmo_desde)} desde a publicação`);
+ if(s.termo&&s.confirmacoes)m.push(`“${s.termo}” está em alta em ${s.nicho}: mais ${s.confirmacoes} ${s.confirmacoes===1?'vídeo':'vídeos'} sobre isso`);
+ if(v.idade_h!=null&&v.idade_h<48)m.push(`Publicado há ${idade(v.idade_h)}: dá tempo de pegar a onda`);
+ return m;
+}
+function destaqueSugestao(s){
+ const v=porId.get(s.id);
+ const refs=s.refs.map(i=>porId.get(i)).filter(Boolean);
+ const titulo=s.termo?`Faça um vídeo sobre “${esc(s.termo)}”`:'Faça a sua versão deste assunto';
+ return `<article><p><span class="chip categoria-0">${esc(s.nicho)}</span></p><h3 class="pauta">${titulo}</h3>
+ ${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${curto(viewsGerais(v))} views</small>
+ <ul class="motivos-pauta">${motivosPauta(s,v).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+ ${refs.length?`<p class="legenda-g">Veja também: ${refs.map(r=>`<a href="${urlVideo(r.id)}" target="_blank" rel="noopener noreferrer">${esc(r.titulo)}</a>`).join(' · ')}</p>`:''}
+ ${acoesVideo(v.id)}</article>`;
+}
 function destaqueMarcado(v){
  return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
 }
@@ -225,6 +245,9 @@ function renderDestaques(){
   painel.innerHTML=vagas(ids,3).map(v=>destaqueQuente(v,grupo)).join('')
     ||(ids.length?'<p class="muted">Todos os vídeos elegíveis estão marcados ou abaixo dos mínimos do topo.</p>':'<p class="muted">Aguardando medições.</p>');
  }
+ const pautas=(data.destaques.sugestoes||[]).filter(s=>!marcas.has(s.id)&&porId.get(s.id)&&passa(porId.get(s.id))).slice(0,12);
+ document.getElementById('lista-sugestoes').innerHTML=pautas.map(destaqueSugestao).join('')
+  ||'<p class="muted">Nenhuma pauta nova agora: as sugestões aparecem quando um vídeo passa do normal do próprio canal. Veja também as abas de 48 h.</p>';
  for(const painel of document.querySelectorAll('[data-recentes]')){
   const ids=data.destaques.recentes[painel.dataset.recentes];
   painel.innerHTML=vagas(ids,3).map(destaqueRecente).join('')||'<p class="muted">Todos os vídeos elegíveis estão marcados ou abaixo dos mínimos do topo.</p>';
@@ -249,7 +272,7 @@ function marcar(botao){
  const id=acoes.dataset.marcaId;
  const estado=botao.dataset.marca;
  const item=botao.closest('li, article');
- const grupo=botao.closest('#bolha, [data-quentes], [data-recentes], [data-lista-marca]');
+ const grupo=botao.closest('#bolha, #lista-sugestoes, [data-quentes], [data-recentes], [data-lista-marca]');
  const pos=item&&grupo?[...item.parentElement.children].indexOf(item):0;
  try {
   if(estado==='restaurar')localStorage.removeItem(prefixoMarca+id);
@@ -355,7 +378,7 @@ function deHash(){
  if(ABAS.includes(h)){mostrarAba(h);window.scrollTo(0,0);return;}
  const alvo=h?document.getElementById(h):null;
  const secao=alvo?.closest('[data-abas]');
- mostrarAba(secao?secao.dataset.abas.split(' ').at(-1):'bombando24');
+ mostrarAba(secao?secao.dataset.abas.split(' ').at(-1):'sugestoes');
  alvo?.scrollIntoView();
 }
 window.addEventListener('hashchange',deHash);
@@ -453,6 +476,8 @@ def enxugar(dados, min_views):
     destaques['bolha'] = [i for i in destaques['bolha'] if i in mantidos]
     for chave in ('quentes', 'recentes'):
         destaques[chave] = {n: [i for i in ids if i in mantidos] for n, ids in destaques[chave].items()}
+    destaques['sugestoes'] = [dict(s, refs=[i for i in s['refs'] if i in mantidos])
+                              for s in destaques.get('sugestoes', []) if s['id'] in mantidos]
 
 
 def cabecalho_ordenavel(chave, rotulo=None):
@@ -488,7 +513,9 @@ def gerar(dados, pasta, agora):
     for nicho in dados['nichos']:
         grupo = [v for v in dados['videos'] if nicho in v['nichos'] and v['nota_24h'] is not None]
         recentes[nicho] = [v['id'] for v in sorted(grupo, key=lambda v: (-v['nota_24h'], v['id']))]
-    dados['destaques'] = dict(bolha=[v['id'] for v in bolha], quentes=quentes, recentes=recentes)
+    dados['destaques'] = dict(bolha=[v['id'] for v in bolha], quentes=quentes, recentes=recentes,
+                              sugestoes=sugestoes(dados['videos'], (dados.get('assuntos') or {}).get('nichos', {}),
+                                                  (dados.get('config') or {}).get('nichos')))
     enxugar(dados, (dados.get('config') or {}).get('painel_min_views', 1000))
     serializado = json.dumps(dados, ensure_ascii=False, allow_nan=False)
     seguro = serializado.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
@@ -515,9 +542,10 @@ def gerar(dados, pasta, agora):
     erro_html = '<details><summary>Ocorrências da rodada</summary><ul>' + ''.join(f'<li>{html.escape(e)}</li>' for e in erros) + '</ul></details>' if erros else ''
     pagina = f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube bombando</title><style>{CSS}</style></head>
 <body><main><header><h1>YouTube bombando</h1><p class="muted">Descubra os assuntos que ganham força nos seus nichos.</p><p>Última rodada: {html.escape(data_local(rodada.get('instante')))} · {len(dados['videos'])} vídeos acompanhados · <span class="status">{status}</span>{' · Dados de exemplo (fixtures)' if rodada.get('fixtures') else ''}</p>{erro_html}</header>
-<nav class="abas" aria-label="Abas do painel"><a href="#bombando24" data-aba="bombando24">Bombando 48 h</a><a href="#completa24" data-aba="completa24">48 h completa <small>{total_24h}</small></a><a href="#completo" data-aba="completo">Bombando completo</a><a href="#maisquentes" data-aba="maisquentes">Mais quentes</a><a href="#jafiz" data-aba="jafiz">Já fiz <small id="conta-feito">0</small></a><a href="#ocultei" data-aba="ocultei">Ocultei <small id="conta-oculto">0</small></a><a href="#dicas" data-aba="dicas">Dicas e configurações</a></nav>
+<nav class="abas" aria-label="Abas do painel"><a href="#sugestoes" data-aba="sugestoes">Sugestões para fazer</a><a href="#bombando24" data-aba="bombando24">Bombando 48 h</a><a href="#completa24" data-aba="completa24">48 h completa <small>{total_24h}</small></a><a href="#completo" data-aba="completo">Bombando completo</a><a href="#maisquentes" data-aba="maisquentes">Mais quentes</a><a href="#jafiz" data-aba="jafiz">Já fiz <small id="conta-feito">0</small></a><a href="#ocultei" data-aba="ocultei">Ocultei <small id="conta-oculto">0</small></a><a href="#dicas" data-aba="dicas">Dicas e configurações</a></nav>
 <div class="controls limites filtros-topo" role="group" aria-label="Mínimos para todas as abas"><label>Views mínimas <input type="number" id="min-views-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>Inscritos mínimos <input type="number" id="min-inscritos-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><button type="button" id="limpar-filtros">Limpar mínimos</button><small class="muted">Valem para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido fica de fora.</small></div>
 <p id="aviso-marcacao" class="aviso-marcacao" role="status"></p><p id="erro-marcacao" class="erro-marcacao" role="alert" hidden>O navegador bloqueou o armazenamento. As marcações valem até fechar ou recarregar a página.</p>
+<section aria-labelledby="t-sugestoes" data-abas="sugestoes"><h2 id="t-sugestoes">Vídeos que você poderia fazer</h2><p class="muted">Pautas tiradas dos dados de hoje: vídeos em que o assunto puxou as views (passaram do normal do próprio canal), com prioridade para o que está quente, acelerando e confirmado por outros vídeos com o mesmo termo em alta. Um termo vira uma pauta só, no máximo 3 por nicho. “Já fiz” e “Ocultar” tiram a pauta daqui.</p><div class="hot" id="lista-sugestoes" tabindex="-1"></div></section>
 <section aria-labelledby="ultimas24" data-abas="bombando24"><h2 id="ultimas24">Bombando nas últimas 48 h</h2><p class="muted">Vídeos publicados há menos de 48 horas, achados pela busca “enviados hoje” de cada nicho. Eles são medidos em todas as rodadas (06h, 12h e 19h), então dá para ver se ainda estão crescendo: “views/h agora” é o ritmo entre as duas últimas medições. A nota soma esse ritmo e as views acima dos inscritos. A lista inteira está na aba <a href="#completa24">48 h completa</a>.</p>{grupos_recentes or '<p class="muted">Nenhum vídeo das últimas 48 h com views medidas.</p>'}</section>
 <section aria-labelledby="furaram" data-abas="completo"><h2 id="furaram">10 vídeos que furaram a bolha</h2><p class="muted">Canais pequenos e médios com mais de 50 mil views e pelo menos 3× a mediana de views do próprio canal.</p>
 <p><a href="#videos">Ver todos os vídeos</a> · <a href="#maisquentes">Ver os mais quentes por nicho</a></p>

@@ -3,6 +3,7 @@ import json
 import math
 import re
 import statistics
+import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
@@ -181,6 +182,99 @@ def assuntos(videos):
     minimo = MIN_VIDEOS_POR_TERMO if len(videos) >= 5 else 1
     validos = [(t, p) for t, p in pesos.items() if p > 0 and vistos[t] >= minimo]
     return [dict(termo=t, peso=p, videos=vistos[t]) for t, p in sorted(validos, key=lambda x: (-x[1], x[0]))[:15]]
+
+
+def termos_do_titulo(titulo):
+    """Palavras e pares de palavras do título, no mesmo recorte de `assuntos`."""
+    tokens = re.findall(r'[^\W_]+', (titulo or '').lower(), re.UNICODE)
+    return set(tokens) | {a + ' ' + b for a, b in zip(tokens, tokens[1:])}
+
+
+def chave_palavra(palavra):
+    """Forma solta para comparar PT e EN: sem acento, 'ai' = 'ia', 5 primeiras letras."""
+    p = ''.join(c for c in unicodedata.normalize('NFD', palavra.lower()) if unicodedata.category(c) != 'Mn')
+    p = 'ia' if p == 'ai' else p
+    return p[:5] if len(p) >= 5 else p
+
+
+def chaves_nicho(nome, busca):
+    """Palavras do nome e da busca do nicho (e os pares colados: 'vibe coding' -> 'vibecoding')."""
+    tokens = [t for t in re.findall(r'[^\W_]+', f'{nome} {busca}'.lower(), re.UNICODE)
+              if t not in STOPWORDS or t in ('ia', 'ai')]
+    return {chave_palavra(t) for t in tokens} | {chave_palavra(a + b) for a, b in zip(tokens, tokens[1:])}
+
+
+def chaves_titulo(titulo):
+    return {chave_palavra(t) for t in re.findall(r'[^\W_]+', (titulo or '').lower(), re.UNICODE)}
+
+
+FATOR_PAUTA = 2          # views ≥ 2× a mediana do canal: o assunto puxou
+SUGESTOES_POR_NICHO = 3
+SUGESTOES_TOTAL = 40
+
+
+def sugestoes(videos, assuntos_por_nicho, nichos_config=None):
+    """Pautas para gravar, sem modelo: vídeos em que o ASSUNTO puxou as views.
+
+    Entra quem passou do normal do próprio canal (× canal ≥ 2) ou foi classificado como
+    sinal de conteúdo. Ganha pontos quem está quente agora (nota de 48 h ou do painel),
+    quem passou mais do normal do canal, quem está acelerando e quem divide um termo em
+    alta com outros vídeos do nicho (a confirmação de que não é um caso isolado).
+    Um termo vira uma pauta só; no máximo 3 por nicho.
+
+    Com `nichos_config` (lista do config.json), o título precisa ter alguma palavra da
+    busca do nicho (a busca do YouTube traz ruído fora do tema), e o termo da pauta não
+    pode ser só o nome do nicho ("claude" no nicho claude code não diz nada)."""
+    chaves = {n['nome']: chaves_nicho(n['nome'], n.get('busca', '')) for n in (nichos_config or [])}
+    candidatos = []
+    for v in videos:
+        if v.get('indisponivel') or v.get('views') is None:
+            continue
+        fator = v.get('fator_canal')
+        if not ((fator is not None and fator >= FATOR_PAUTA)
+                or (v.get('categoria') or '').startswith('Conteúdo')):
+            continue
+        base = v['nota_24h'] if v.get('nota_24h') is not None else v.get('nota_painel')
+        if base is None:
+            continue
+        agora_vh, desde = v.get('ritmo_agora'), v.get('ritmo_desde')
+        acelerando = bool(agora_vh and desde and agora_vh > 1.2 * desde)
+        titulo = termos_do_titulo(v['titulo'])
+        do_titulo = chaves_titulo(v['titulo'])
+        nichos = [n for n in v['nichos'] if n not in chaves or chaves[n] & do_titulo]
+        if not nichos:
+            continue
+        melhor = None
+        for nicho in nichos:
+            for item in assuntos_por_nicho.get(nicho, []):
+                if item['termo'] not in titulo:
+                    continue
+                if nicho in chaves and chaves_titulo(item['termo']) <= chaves[nicho] | {'ia'}:
+                    continue  # termo que só repete o nicho
+                # par de palavras antes de palavra solta; depois o maior peso
+                ordem = (' ' in item['termo'], item['peso'])
+                if melhor is None or ordem > melhor[2]:
+                    melhor = (nicho, item['termo'], ordem)
+        nicho, termo = (melhor[0], melhor[1]) if melhor else (nichos[0], None)
+        refs = []
+        if termo:
+            refs = sorted((o for o in videos if o['id'] != v['id'] and not o.get('indisponivel')
+                           and nicho in o['nichos'] and termo in termos_do_titulo(o['titulo'])),
+                          key=lambda o: (-(o.get('views') or 0), o['id']))
+        nota = base + math.log1p(fator or 0) + 0.5 * min(len(refs), 4) + (0.5 if acelerando else 0)
+        candidatos.append(dict(id=v['id'], nicho=nicho, termo=termo, confirmacoes=len(refs),
+                               refs=[o['id'] for o in refs[:3]], acelerando=acelerando, nota=nota))
+    escolhidas, termos, por_nicho = [], set(), defaultdict(int)
+    for s in sorted(candidatos, key=lambda s: (-s['nota'], s['id'])):
+        chave = (s['nicho'], s['termo'])
+        if (s['termo'] and chave in termos) or por_nicho[s['nicho']] >= SUGESTOES_POR_NICHO:
+            continue
+        termos.add(chave)
+        por_nicho[s['nicho']] += 1
+        escolhidas.append(s)
+        if len(escolhidas) >= SUGESTOES_TOTAL:
+            break
+    return escolhidas
 
 
 def montar(db, agora, config=None):

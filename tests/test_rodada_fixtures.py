@@ -57,6 +57,8 @@ class RodadaTest(unittest.TestCase):
         self.assertIn('id="lista-feito"', estatico)
         self.assertIn('href="#completa24"', estatico)
         self.assertIn('Dicas e configurações', estatico)
+        self.assertIn('id="lista-sugestoes"', estatico)
+        self.assertIn('sugestoes', self.dados()['destaques'])
         self.assertIn('data-quentes="chatgpt"', estatico)
         self.assertIn('O que cada opção de ordenação quer dizer', estatico)
         dados = self.dados()

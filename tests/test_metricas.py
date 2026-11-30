@@ -2,7 +2,7 @@ import math
 import unittest
 from datetime import datetime, timezone
 from datetime import timedelta
-from bombando.metricas import bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente, ultimas_24h, ritmo_agora
+from bombando.metricas import sugestoes, bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente, ultimas_24h, ritmo_agora
 from bombando.painel import pontos_crescimento, idade_txt, curto, enxugar, ORDENS
 
 
@@ -179,3 +179,35 @@ class MedidaMaisNovaTest(unittest.TestCase):
         r = ultimas_24h(v, datetime(2026, 11, 12, 22, tzinfo=timezone.utc))
         self.assertEqual(r['views_48h'], 10000)
         self.assertAlmostEqual(r['ritmo_agora'], 9000 / 13)
+
+
+class SugestoesTest(unittest.TestCase):
+    def video(self, id, titulo, fator=None, categoria='Quem posta', nota=1.0, views=1000, nichos=('ia',), **extra):
+        return dict(id=id, titulo=titulo, fator_canal=fator, categoria=categoria, nota_painel=nota,
+                    nota_24h=None, views=views, nichos=list(nichos), indisponivel=0, **extra)
+
+    def test_assunto_puxou_confirmacao_e_um_por_termo(self):
+        assuntos = {'ia': [dict(termo='claude code', peso=500, videos=3), dict(termo='agentes', peso=100, videos=2)]}
+        videos = [
+            self.video('a', 'Claude Code em 5 minutos', fator=6, nota=2),
+            self.video('b', 'Tutorial claude code completo', fator=3, nota=1),
+            self.video('c', 'Claude Code para iniciantes', fator=1, nota=5, views=90000),  # canal grande: não é pauta
+            self.video('d', 'Agentes que trabalham sozinhos', categoria='Conteúdo', nota=0,
+                       ritmo_agora=300, ritmo_desde=100),
+            self.video('e', 'Vídeo indisponível', fator=9, indisponivel_=1),
+        ]
+        videos[4]['indisponivel'] = 1
+        r = sugestoes(videos, assuntos)
+        self.assertEqual([s['id'] for s in r], ['a', 'd'])  # 'b' tem o mesmo termo que 'a'
+        self.assertEqual(r[0]['termo'], 'claude code')
+        self.assertEqual(r[0]['confirmacoes'], 2)
+        self.assertEqual(r[0]['refs'], ['c', 'b'])  # mais views primeiro
+        self.assertTrue(r[1]['acelerando'])
+        self.assertEqual(r[1]['termo'], 'agentes')
+
+    def test_teto_por_nicho_e_sem_termo(self):
+        videos = [self.video(f'v{i}', f'título solto {i}', fator=5, nota=i) for i in range(5)]
+        r = sugestoes(videos, {})
+        self.assertEqual(len(r), 3)
+        self.assertEqual([s['id'] for s in r], ['v4', 'v3', 'v2'])
+        self.assertIsNone(r[0]['termo'])
