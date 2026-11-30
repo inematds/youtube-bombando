@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.1 — 2026-11-30
+
+- Regra do canal pequeno: canal com menos de 50 mil inscritos só aparece (em todas as abas e nas pautas) se o vídeo passar de 100 mil views. Configurável em `canal_pequeno_inscritos` e `canal_pequeno_min_views`.
+
 ## 1.9.1 — 2026-11-30
 
 - Aba “Sugestões para fazer”, a primeira do painel: até 12 pautas de vídeos em que o assunto puxou as views, com o motivo, o termo em alta e vídeos de referência. Sem IA nem API; “Já fiz” e “Ocultar” tiram a pauta.

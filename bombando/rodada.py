@@ -31,13 +31,16 @@ def configurar(raiz):
     config.setdefault('janela_recentes_h', 48)
     config.setdefault('intervalo_recentes_h', 4)
     config.setdefault('painel_min_views', 1000)
+    config.setdefault('canal_pequeno_inscritos', 50_000)
+    config.setdefault('canal_pequeno_min_views', 100_000)
     for chave in ('por_nicho_busca', 'por_nicho_24h', 'dias_acompanhar', 'max_detalhes_por_rodada',
                   'max_canais_por_rodada', 'max_recentes_por_rodada', 'janela_recentes_h', 'intervalo_recentes_h'):
         valor = config[chave]
         if type(valor) is not int or valor < 1:
             raise ValueError(f'{chave} deve ser inteiro positivo')
-    if type(config['painel_min_views']) is not int or config['painel_min_views'] < 0:
-        raise ValueError('painel_min_views deve ser inteiro não negativo')
+    for chave in ('painel_min_views', 'canal_pequeno_inscritos', 'canal_pequeno_min_views'):
+        if type(config[chave]) is not int or config[chave] < 0:
+            raise ValueError(f'{chave} deve ser inteiro não negativo')
     if not isinstance(config['pausa_s'], (int, float)) or not math.isfinite(config['pausa_s']) or config['pausa_s'] < 0:
         raise ValueError('pausa_s deve ser um número finito não negativo')
     for nicho in config['nichos']:

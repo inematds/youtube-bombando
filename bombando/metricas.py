@@ -208,12 +208,21 @@ def chaves_titulo(titulo):
     return {chave_palavra(t) for t in re.findall(r'[^\W_]+', (titulo or '').lower(), re.UNICODE)}
 
 
+def canal_pequeno_sem_valor(video, inscritos_limite, min_views):
+    """Regra do Nei (30/11/2026): canal com menos de `inscritos_limite` inscritos só tem
+    valor se o vídeo passar de `min_views` views. Inscritos desconhecidos não cortam."""
+    if not inscritos_limite or video.get('inscritos') is None or video['inscritos'] >= inscritos_limite:
+        return False
+    views = next((video.get(c) for c in ('views_48h', 'views', 'views_busca') if video.get(c) is not None), None)
+    return views is None or views < min_views
+
+
 FATOR_PAUTA = 2          # views ≥ 2× a mediana do canal: o assunto puxou
 SUGESTOES_POR_NICHO = 3
 SUGESTOES_TOTAL = 40
 
 
-def sugestoes(videos, assuntos_por_nicho, nichos_config=None):
+def sugestoes(videos, assuntos_por_nicho, nichos_config=None, canal_pequeno=(0, 0)):
     """Pautas para gravar, sem modelo: vídeos em que o ASSUNTO puxou as views.
 
     Entra quem passou do normal do próprio canal (× canal ≥ 2) ou foi classificado como
@@ -228,7 +237,7 @@ def sugestoes(videos, assuntos_por_nicho, nichos_config=None):
     chaves = {n['nome']: chaves_nicho(n['nome'], n.get('busca', '')) for n in (nichos_config or [])}
     candidatos = []
     for v in videos:
-        if v.get('indisponivel') or v.get('views') is None:
+        if v.get('indisponivel') or v.get('views') is None or canal_pequeno_sem_valor(v, *canal_pequeno):
             continue
         fator = v.get('fator_canal')
         if not ((fator is not None and fator >= FATOR_PAUTA)

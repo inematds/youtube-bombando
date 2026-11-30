@@ -58,6 +58,8 @@ Edit `config.json`. Each item in `nichos` contains `nome`, `busca` and `ativo` (
 | Field | Default | Purpose |
 |---|---:|---|
 | `por_nicho_busca` | 40 | Maximum results per weekly search |
+| `canal_pequeno_inscritos` | 50000 | Channels below this are “small” |
+| `canal_pequeno_min_views` | 100000 | Views a small-channel video needs to show up in any tab |
 | `por_nicho_24h` | 15 | Maximum results of the “uploaded today” search, sorted by views |
 | `dias_acompanhar` | 7 | Window since first discovery |
 | `max_detalhes_por_rodada` | 250 | Cap on detail queries |

@@ -127,7 +127,10 @@ for(const campo of [minViews,minInscritos]){
 }
 const viewsGerais=v=>v.views_48h??v.views??v.views_busca;
 // Filtro do topo: vale para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido sai.
+const PEQUENO=data.config?.canal_pequeno_inscritos??50000, PEQUENO_VIEWS=data.config?.canal_pequeno_min_views??100000;
 function passa(v, views=viewsGerais(v)){
+ // Canal pequeno só vale com views altas (regra do config, vale para todas as abas).
+ if(PEQUENO&&v.inscritos!=null&&v.inscritos<PEQUENO&&!(views!=null&&views>=PEQUENO_VIEWS))return false;
  const mv=minViews.valueAsNumber, mi=minInscritos.valueAsNumber;
  if(Number.isFinite(mv)&&mv>0&&!(views!=null&&views>=mv))return false;
  if(Number.isFinite(mi)&&mi>0&&!(v.inscritos!=null&&v.inscritos>=mi))return false;
@@ -413,6 +416,8 @@ LIMITES = (
     ('intervalo_recentes_h', 'Horas mínimas entre duas medições do mesmo vídeo recente'),
     ('janela_recentes_h', 'Janela da seção Bombando, em horas'),
     ('painel_min_views', 'Views mínimas para um vídeo fora da janela ficar no painel'),
+    ('canal_pequeno_inscritos', 'Canal abaixo destes inscritos é “pequeno”'),
+    ('canal_pequeno_min_views', 'Views que um vídeo de canal pequeno precisa para aparecer'),
     ('max_canais_por_rodada', 'Canais consultados por rodada (mediana do canal)'),
     ('pausa_s', 'Pausa entre consultas ao YouTube, em segundos'),
     ('regiao', 'Região pedida ao YouTube'),
@@ -515,7 +520,9 @@ def gerar(dados, pasta, agora):
         recentes[nicho] = [v['id'] for v in sorted(grupo, key=lambda v: (-v['nota_24h'], v['id']))]
     dados['destaques'] = dict(bolha=[v['id'] for v in bolha], quentes=quentes, recentes=recentes,
                               sugestoes=sugestoes(dados['videos'], (dados.get('assuntos') or {}).get('nichos', {}),
-                                                  (dados.get('config') or {}).get('nichos')))
+                                                  (dados.get('config') or {}).get('nichos'),
+                                                  ((dados.get('config') or {}).get('canal_pequeno_inscritos', 50_000),
+                                                   (dados.get('config') or {}).get('canal_pequeno_min_views', 100_000))))
     enxugar(dados, (dados.get('config') or {}).get('painel_min_views', 1000))
     serializado = json.dumps(dados, ensure_ascii=False, allow_nan=False)
     seguro = serializado.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
@@ -543,7 +550,7 @@ def gerar(dados, pasta, agora):
     pagina = f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube bombando</title><style>{CSS}</style></head>
 <body><main><header><h1>YouTube bombando</h1><p class="muted">Descubra os assuntos que ganham força nos seus nichos.</p><p>Última rodada: {html.escape(data_local(rodada.get('instante')))} · {len(dados['videos'])} vídeos acompanhados · <span class="status">{status}</span>{' · Dados de exemplo (fixtures)' if rodada.get('fixtures') else ''}</p>{erro_html}</header>
 <nav class="abas" aria-label="Abas do painel"><a href="#sugestoes" data-aba="sugestoes">Sugestões para fazer</a><a href="#bombando24" data-aba="bombando24">Bombando 48 h</a><a href="#completa24" data-aba="completa24">48 h completa <small>{total_24h}</small></a><a href="#completo" data-aba="completo">Bombando completo</a><a href="#maisquentes" data-aba="maisquentes">Mais quentes</a><a href="#jafiz" data-aba="jafiz">Já fiz <small id="conta-feito">0</small></a><a href="#ocultei" data-aba="ocultei">Ocultei <small id="conta-oculto">0</small></a><a href="#dicas" data-aba="dicas">Dicas e configurações</a></nav>
-<div class="controls limites filtros-topo" role="group" aria-label="Mínimos para todas as abas"><label>Views mínimas <input type="number" id="min-views-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>Inscritos mínimos <input type="number" id="min-inscritos-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><button type="button" id="limpar-filtros">Limpar mínimos</button><small class="muted">Valem para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido fica de fora.</small></div>
+<div class="controls limites filtros-topo" role="group" aria-label="Mínimos para todas as abas"><label>Views mínimas <input type="number" id="min-views-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>Inscritos mínimos <input type="number" id="min-inscritos-global" min="0" step="1000" inputmode="numeric" placeholder="0"></label><button type="button" id="limpar-filtros">Limpar mínimos</button><small class="muted">Valem para destaques e tabelas. Com mínimo de inscritos, canal sem número conhecido fica de fora. Sempre: canal com menos de {curto((dados.get('config') or {}).get('canal_pequeno_inscritos', 50_000))} inscritos só aparece com mais de {curto((dados.get('config') or {}).get('canal_pequeno_min_views', 100_000))} views (<code>config.json</code>).</small></div>
 <p id="aviso-marcacao" class="aviso-marcacao" role="status"></p><p id="erro-marcacao" class="erro-marcacao" role="alert" hidden>O navegador bloqueou o armazenamento. As marcações valem até fechar ou recarregar a página.</p>
 <section aria-labelledby="t-sugestoes" data-abas="sugestoes"><h2 id="t-sugestoes">Vídeos que você poderia fazer</h2><p class="muted">Pautas tiradas dos dados de hoje: vídeos em que o assunto puxou as views (passaram do normal do próprio canal), com prioridade para o que está quente, acelerando e confirmado por outros vídeos com o mesmo termo em alta. Um termo vira uma pauta só, no máximo 3 por nicho. “Já fiz” e “Ocultar” tiram a pauta daqui.</p><div class="hot" id="lista-sugestoes" tabindex="-1"></div></section>
 <section aria-labelledby="ultimas24" data-abas="bombando24"><h2 id="ultimas24">Bombando nas últimas 48 h</h2><p class="muted">Vídeos publicados há menos de 48 horas, achados pela busca “enviados hoje” de cada nicho. Eles são medidos em todas as rodadas (06h, 12h e 19h), então dá para ver se ainda estão crescendo: “views/h agora” é o ritmo entre as duas últimas medições. A nota soma esse ritmo e as views acima dos inscritos. A lista inteira está na aba <a href="#completa24">48 h completa</a>.</p>{grupos_recentes or '<p class="muted">Nenhum vídeo das últimas 48 h com views medidas.</p>'}</section>

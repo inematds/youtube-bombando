@@ -58,6 +58,8 @@ Edita `config.json`. Cada elemento de `nichos` contiene `nome`, `busca` y `ativo
 | Campo | Predeterminado | Función |
 |---|---:|---|
 | `por_nicho_busca` | 40 | Máximo de resultados por búsqueda semanal |
+| `canal_pequeno_inscritos` | 50000 | Canal por debajo de esto es “pequeño” |
+| `canal_pequeno_min_views` | 100000 | Vistas que el video de un canal pequeño necesita para aparecer en cualquier pestaña |
 | `por_nicho_24h` | 15 | Máximo de resultados de la búsqueda “subidos hoy”, ordenada por vistas |
 | `dias_acompanhar` | 7 | Ventana desde el primer descubrimiento |
 | `max_detalhes_por_rodada` | 250 | Tope de consultas de detalles |

@@ -2,7 +2,7 @@ import math
 import unittest
 from datetime import datetime, timezone
 from datetime import timedelta
-from bombando.metricas import sugestoes, bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente, ultimas_24h, ritmo_agora
+from bombando.metricas import canal_pequeno_sem_valor, sugestoes, bonus_relevancia, calcular, assuntos, furaram_bolha, velocidade_recente, ultimas_24h, ritmo_agora
 from bombando.painel import pontos_crescimento, idade_txt, curto, enxugar, ORDENS
 
 
@@ -211,3 +211,20 @@ class SugestoesTest(unittest.TestCase):
         self.assertEqual(len(r), 3)
         self.assertEqual([s['id'] for s in r], ['v4', 'v3', 'v2'])
         self.assertIsNone(r[0]['termo'])
+
+
+class CanalPequenoTest(unittest.TestCase):
+    def test_regra_50k_inscritos_100k_views(self):
+        corta = lambda **v: canal_pequeno_sem_valor(v, 50_000, 100_000)
+        self.assertTrue(corta(inscritos=1_400, views=99_999))
+        self.assertFalse(corta(inscritos=1_400, views=100_000))
+        self.assertFalse(corta(inscritos=50_000, views=10))       # não é pequeno
+        self.assertFalse(corta(inscritos=None, views=10))         # inscritos desconhecidos não cortam
+        self.assertTrue(corta(inscritos=10, views=None))          # sem views não prova valor
+        self.assertFalse(corta(inscritos=10, views=5, views_48h=150_000))  # medição de 48 h vale primeiro
+
+    def test_pautas_ignoram_canal_pequeno_com_poucas_views(self):
+        base = dict(categoria='Conteúdo', nota_painel=1, nota_24h=None, nichos=['ia'], indisponivel=0)
+        videos = [dict(base, id='pequeno', titulo='a', fator_canal=50, inscritos=1_000, views=40_000),
+                  dict(base, id='viral', titulo='b', fator_canal=50, inscritos=1_000, views=300_000)]
+        self.assertEqual([s['id'] for s in sugestoes(videos, {}, canal_pequeno=(50_000, 100_000))], ['viral'])
