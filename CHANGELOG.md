@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 — 2026-11-30
+
+- Aba “Sugestões para fazer”, a primeira do painel: até 12 pautas de vídeos em que o assunto puxou as views, com o motivo, o termo em alta e vídeos de referência. Sem IA nem API; “Já fiz” e “Ocultar” tiram a pauta.
+
 ## 1.8.1 — 2026-11-29
 
 - Três rodadas por dia (06:00, 12:00 e 19:00). A foto continua única por dia; vídeos de até 48 h são medidos de novo em toda rodada (tabela `medidas`, teto `max_recentes_por_rodada` = 150, intervalo mínimo de 4 h). A busca “enviados hoje” também grava as views como medição.
