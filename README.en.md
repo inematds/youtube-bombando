@@ -82,6 +82,8 @@ Each subprocess has a 120-second timeout, a 20-second socket and limited retries
 
 **Lean panel:** the panel only embeds what helps you decide: videos in the 48 h window, videos with at least `painel_min_views` views (1,000) and the 10 best of each niche. Unavailable videos, never-measured ones and small ones outside the window are left out; only their title is kept, for the “Já fiz” (Done) and “Ocultei” (Hidden) lists. Description and raw history don't go into the HTML. Everything stays in the database, and the metrics (z-score, topics, why it blew up) are computed before the cut. On 11/29/2026 this took the panel from 8.4 MB to 1.3 MB.
 
+**Server-side “Já fiz” (Done) (1.11.1):** besides the browser mark, `python3 -m bombando.marcas feito <id> --projeto <slug> --url <guide>` writes to `dados/marcas.json` and regenerates the panel; the mark works in any browser and the “Já fiz” tab shows the project. The browser mark wins; “Voltar aos destaques” (Back to highlights) undoes the server mark only in that browser. `listar`, `oculto` and `tirar` also exist.
+
 Dates are stored in UTC. `timestamp` takes precedence over `upload_date`; the latter represents midnight UTC, an approximation when the time isn't provided.
 
 - **Age (h):** hours from publication to panel generation, floored at zero for future dates.

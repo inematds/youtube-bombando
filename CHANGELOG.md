@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 — 2026-12-22
+
+- “Já fiz” gravado no servidor: `python3 -m bombando.marcas feito <id> --projeto <slug> --url <guia>` (também `oculto`, `tirar`, `listar`) grava em `dados/marcas.json` e regenera o painel. A marca vale em qualquer navegador, tira a pauta das Sugestões e mostra o projeto na aba “Já fiz”. A marca do navegador continua vencendo.
+
 ## 1.10.1 — 2026-11-30
 
 - Regra do canal pequeno: canal com menos de 50 mil inscritos só aparece (em todas as abas e nas pautas) se o vídeo passar de 100 mil views. Configurável em `canal_pequeno_inscritos` e `canal_pequeno_min_views`.

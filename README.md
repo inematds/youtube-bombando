@@ -106,6 +106,8 @@ Zero e ausência são distintos: `—` indica dado desconhecido. Views da busca 
 
 **Painel enxuto:** o painel só embute o que ajuda a decidir: vídeos da janela de 48 h, vídeos com pelo menos `painel_min_views` views (1.000) e os 10 melhores de cada nicho. Saem os indisponíveis, os nunca medidos e os pequenos fora da janela; deles fica só o título, para as listas “Já fiz” e “Ocultei”. Descrição e histórico bruto não vão para o HTML. Tudo continua no banco, e as métricas (z-score, assuntos, por que bombou) são calculadas antes do corte. Em 29/11/2026 isso levou o painel de 8,4 MB para 1,3 MB.
 
+**“Já fiz” no servidor (1.11.1):** além da marcação do navegador, `python3 -m bombando.marcas feito <id> --projeto <slug> --url <guia>` grava em `dados/marcas.json` e regenera o painel; a marca vale em qualquer navegador e a aba “Já fiz” mostra o projeto. A marca do navegador vence; “Voltar aos destaques” desfaz a do servidor só naquele navegador. `listar`, `oculto` e `tirar` também existem.
+
 **Idade** = tempo desde que o vídeo foi publicado no YouTube (não desde que o sistema o achou); aparece em horas até 48 h e depois em dias + horas.
 
 **Assuntos em alta:** top 30 vídeos por nota em cada nicho (e top 30 geral sem duplicar IDs). Com pelo menos 5 vídeos, um termo precisa aparecer em dois títulos; em grupos menores, basta um. Extrai palavras e bigramas adjacentes, remove stopwords PT/EN, palavras de uma letra e números isolados. Cada termo recebe uma contribuição por título, igual à velocidade do vídeo. Exibe os 15 maiores pesos. É uma heurística lexical, sem IA ou interpretação semântica.

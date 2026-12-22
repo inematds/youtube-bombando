@@ -82,6 +82,8 @@ Cada subproceso tiene timeout de 120 segundos, socket de 20 segundos y reintento
 
 **Panel liviano:** el panel solo incorpora lo que ayuda a decidir: videos de la ventana de 48 h, videos con al menos `painel_min_views` vistas (1.000) y los 10 mejores de cada nicho. Salen los no disponibles, los nunca medidos y los pequeños fuera de la ventana; de ellos queda solo el título, para las listas “Já fiz” (Ya lo hice) y “Ocultei” (Ocultados). La descripción y el historial bruto no van al HTML. Todo sigue en la base, y las métricas (z-score, temas, por qué explotó) se calculan antes del recorte. El 29/11/2026 esto llevó el panel de 8,4 MB a 1,3 MB.
 
+**“Já fiz” (Ya lo hice) en el servidor (1.11.1):** además de la marca del navegador, `python3 -m bombando.marcas feito <id> --projeto <slug> --url <guía>` graba en `dados/marcas.json` y regenera el panel; la marca vale en cualquier navegador y la pestaña “Já fiz” muestra el proyecto. La marca del navegador gana; “Voltar aos destaques” deshace la del servidor solo en ese navegador. `listar`, `oculto` y `tirar` también existen.
+
 Las fechas se almacenan en UTC. `timestamp` tiene preferencia sobre `upload_date`; este último representa la medianoche UTC, una aproximación cuando no se proporciona la hora.
 
 - **Edad (h):** horas desde la publicación hasta la generación del panel, limitada a cero para fechas futuras.

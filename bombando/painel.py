@@ -172,16 +172,26 @@ const porId=new Map(data.videos.map(v=>[v.id,v]));
 const prefixoMarca='youtube-bombando:marca:';
 const estadosMarca={feito:'Já fiz',oculto:'Oculto dos destaques'};
 const marcas=new Map();
+// Marcas do servidor (dados/marcas.json, embutidas no painel; gravadas por `python3 -m bombando.marcas`): valem em qualquer navegador.
+// Uma marca deste navegador vence a do servidor; "restaurado" desfaz a do servidor só aqui.
+const marcasServidor=new Map();
+const locais=new Set();
 try {
  for(let i=0;i<localStorage.length;i++){
   const chave=localStorage.key(i);
   if(chave?.startsWith(prefixoMarca)){
    const estado=localStorage.getItem(chave);
+   locais.add(chave.slice(prefixoMarca.length));
    if(Object.hasOwn(estadosMarca,estado))marcas.set(chave.slice(prefixoMarca.length),estado);
   }
  }
 } catch {
  document.getElementById('erro-marcacao').hidden=false;
+}
+for(const [id,item] of Object.entries(data.marcas_servidor||{})){
+ if(!item||!Object.hasOwn(estadosMarca,item.estado))continue;
+ marcasServidor.set(id,item);
+ if(!locais.has(id))marcas.set(id,item.estado);
 }
 const urlVideo=id=>'https://www.youtube.com/watch?v='+encodeURIComponent(id);
 const linkVideo=v=>`<a class="title" href="${urlVideo(v.id)}" target="_blank" rel="noopener noreferrer">${esc(v.titulo)}</a>`;
@@ -231,7 +241,14 @@ function destaqueSugestao(s){
  ${acoesVideo(v.id)}</article>`;
 }
 function destaqueMarcado(v){
- return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${acoesVideo(v.id)}</li>`;
+ return `<li>${miniatura(v)}${linkVideo(v)}<br><small>${esc(v.canal||'Canal não informado')} · ${inscritosTxt(v)} · ${curto(viewsGerais(v))} views · idade ${idade(v.idade_h)}</small>${projetoMarcado(v.id)}${acoesVideo(v.id)}</li>`;
+}
+function projetoMarcado(id){
+ const s=marcasServidor.get(id);
+ if(!s||marcas.get(id)!==s.estado||!(s.projeto||s.url))return '';
+ const nome=esc(s.projeto||s.url);
+ const link=String(s.url||'').startsWith('https://')?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${nome}</a>`:nome;
+ return `<br><small>Projeto: ${link}${s.data?' · '+esc(String(s.data).slice(0,10)):''}</small>`;
 }
 function vagas(ids, limite){
  return ids.filter(id=>!marcas.has(id)).map(id=>porId.get(id)).filter(v=>v&&passa(v)).slice(0,limite);
@@ -278,8 +295,9 @@ function marcar(botao){
  const grupo=botao.closest('#bolha, #lista-sugestoes, [data-quentes], [data-recentes], [data-lista-marca]');
  const pos=item&&grupo?[...item.parentElement.children].indexOf(item):0;
  try {
-  if(estado==='restaurar')localStorage.removeItem(prefixoMarca+id);
-  else localStorage.setItem(prefixoMarca+id,estado);
+  if(estado==='restaurar'&&marcasServidor.has(id)){localStorage.setItem(prefixoMarca+id,'restaurado');locais.add(id);}
+  else if(estado==='restaurar'){localStorage.removeItem(prefixoMarca+id);locais.delete(id);}
+  else {localStorage.setItem(prefixoMarca+id,estado);locais.add(id);}
  } catch {
   document.getElementById('erro-marcacao').hidden=false;
  }
@@ -495,6 +513,8 @@ def gerar(dados, pasta, agora):
     pasta.mkdir(parents=True, exist_ok=True)
     historico = pasta / 'historico'
     historico.mkdir(exist_ok=True)
+    from .marcas import ler as ler_marcas
+    dados['marcas_servidor'] = ler_marcas(pasta.parent)
     for video in dados['videos']:
         video['velocidade_recente'] = velocidade_recente(video['fotos'], agora.date())
         bonus = bonus_relevancia(video)
