@@ -240,7 +240,7 @@
   .techzone{background:var(--bg2)}
   .caso-cta{display:flex;flex-direction:column;gap:6px;margin-top:26px;background:var(--card);border:1px solid var(--amb);border-radius:16px;padding:20px 22px;color:var(--txt)}
   .caso-cta:hover{background:var(--bg2)} .caso-cta b{font:800 1.2rem Sora,sans-serif} .caso-cta>span:last-child{color:var(--mut)}
-</style>
+/* lista do kit (D41) */.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}@media(max-width:820px){.duas{grid-template-columns:1fr}}.bloco{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;min-width:0}.lista{list-style:none;margin:0;padding:0}.lista li{padding:12px 0;border-top:1px solid var(--line)}.lista li:first-child{border-top:none}.lista strong{font-weight:600;display:block}.lista span{color:var(--mut);font-size:.97rem}</style>
 </head>
 <body>
 
@@ -281,7 +281,7 @@
 </header>
 
 <section id="resumo" class="resumo"><div class="wrap">
-  <span class="chip">In short</span>
+  <span class="kicker chip">What this kit is for</span>
   <p><strong>youtube-bombando</strong> is a small system that runs by itself on your computer every morning. It searches YouTube for the week's videos on the topics you choose, records each one's views for 7 days and builds a panel showing what is growing fastest. For each video, it compares the views with the channel's own usual numbers and tells you whether the signal comes from the <strong>content</strong>, from <strong>who posts</strong> (a big channel) or from <strong>who speaks</strong> (a guest). It's for people who make videos or want to start a channel. All it needs is Python and a free tool that reads YouTube; no key, no paid API.</p>
   <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="../assets/banner-grade-en.jpg" alt="The trending radar: hot topics, hottest per niche, growth chart, why it blew up, burst the bubble, at 6 AM, noon and 7 PM" loading="lazy" style="width:100%;display:block"></figure>
 </div></section>
@@ -379,6 +379,46 @@
     <span>Panel</span>
   </div>
   <p class="sub" style="margin-top:16px">Each video is tracked for 7 days from when it was found. Each channel's baseline (latest 20 videos) is kept for 7 days. The first full collection took about 20 minutes.</p>
+</div></section>
+
+<!-- SEM-IA: É um programa local: lê páginas públicas do YouTube e faz contas simples, sem IA, chave nem API paga. -->
+<section id="quanto-custa"><style>#quanto-custa .cu-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:24px}#quanto-custa .cu-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}#quanto-custa .cu-c h3{margin:0 0 8px;font-size:1.05rem}#quanto-custa .cu-c p{margin:0;color:var(--mut)}#quanto-custa .cu-t{margin-top:24px;border:1px solid var(--line);border-radius:14px;overflow:hidden}#quanto-custa table{width:100%;min-width:0;border-collapse:collapse;margin:0}#quanto-custa th,#quanto-custa td{text-align:left;vertical-align:top;padding:12px 14px;border:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#quanto-custa tr:last-child td{border-bottom:0}#quanto-custa td:nth-child(n+3){color:var(--mut)}#quanto-custa .cu-n{margin-top:16px;color:var(--mut)}@media(max-width:640px){#quanto-custa tr:first-child{display:none}#quanto-custa tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}#quanto-custa tr:last-child{border-bottom:0}#quanto-custa td{display:block;padding:2px 0;border:0}#quanto-custa td:first-child{font-weight:700}#quanto-custa td:nth-child(n+3)::before{content:attr(data-l) ': ';font-weight:600}}#quanto-custa code{display:inline-block;max-width:100%;overflow-wrap:anywhere}</style><div class="wrap">
+<span class="kicker chip">How much it costs</span>
+<h2>What’s free and what you need to have</h2>
+<p class="sub">Nothing: the guide, the kit and the tools it uses are free. There's no subscription, no API key, no credits and no usage fees. All you need is a computer with internet access, turned on when the collection runs.</p>
+<div class="cu-g">
+<div class="cu-c"><h3>📦 What you use</h3><p>Python and yt-dlp run on your computer: they search YouTube for the videos, record the views, do the math and build the panel. No AI usage.</p></div>
+</div>
+<p class="cu-n">The collection uses your internet connection and depends on YouTube responding. More topics or higher limits in <code>config.json</code> make the run take longer, but they don't cost anything.</p>
+</div></section>
+
+<section id="kit"><div class="wrap">
+<span class="kicker chip">What’s in the kit</span>
+<h2>Everything you get, in one list</h2>
+<p class="sub">This kit helps you find out which videos and topics are growing on YouTube in the topics you choose, and decide what to record. You get everything in the list below. It's free and runs on your computer, with Python and a free tool that reads YouTube, no key, no paid API.</p>
+<div class="duas">
+<div class="bloco">
+<h3>The main pieces</h3>
+<ul class="lista sim">
+<li><div><strong>Video collector</strong><span>searches YouTube for the week's videos and the ones uploaded today for each topic on your list.</span></div></li>
+<li><div><strong>Views tracking</strong><span>records each video's views for 7 days and measures the ones published less than 48 hours ago more often.</span></div></li>
+<li><div><strong>Comparison with the channel</strong><span>works out the channel's usual numbers from its latest videos, to show which ones went beyond that.</span></div></li>
+<li><div><strong>Why it blew up</strong><span>tells you whether the signal comes from the content, from who posts or from who speaks. It's a clue, not proof.</span></div></li>
+<li><div><strong>Panel in the browser</strong><span>shows video ideas, trending videos, growth charts and tables with filters.</span></div></li>
+<li><div><strong>Topic list and limits</strong><span>stores the topics, the names of well-known people and the search limits. It comes filled in and you can edit it.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>What comes with it</h3>
+<ul class="lista sim">
+<li><div><strong>Done and hidden marker</strong><span>keeps track of the videos you've already used or want to hide, and the mark holds in any browser.</span></div></li>
+<li><div><strong>Routine installer</strong><span>schedules the collection three times a day and keeps the panel open on your local network. Requires Linux with systemd.</span></div></li>
+<li><div><strong>Example to try out</strong><span>includes fixed data that builds a demo panel without internet, separate from your own.</span></div></li>
+<li><div><strong>Automated tests</strong><span>check the calculations, the collection and the panel with sample data, without accessing YouTube.</span></div></li>
+<li><div><strong>Project specification (in Portuguese)</strong><span>explains the rules and the parts of the system, so you or your AI can understand it before changing anything.</span></div></li>
+</ul>
+</div>
+</div>
 </div></section>
 
 <section id="pre"><div class="wrap">

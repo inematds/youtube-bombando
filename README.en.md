@@ -33,6 +33,33 @@ python3 bombando/rodada.py
 python3 bombando/rodada.py --nicho 'claude code'
 ```
 
+## How much it costs
+
+Nothing: the guide, the kit and the tools it uses are free. There's no subscription, no API key, no credits and no usage fees. All you need is a computer with internet access, turned on when the collection runs.
+
+- **📦 What you use:** Python and yt-dlp run on your computer: they search YouTube for the videos, record the views, do the math and build the panel. No AI usage.
+
+## What’s in the kit
+
+This kit helps you find out which videos and topics are growing on YouTube in the topics you choose, and decide what to record. Here’s what you get:
+
+**The main pieces**
+
+- **[Video collector](bombando/coleta.py)**: searches YouTube for the week's videos and the ones uploaded today for each topic on your list.
+- **[Views tracking](bombando/detalhe.py)**: records each video's views for 7 days and measures the ones published less than 48 hours ago more often.
+- **[Comparison with the channel](bombando/canais.py)**: works out the channel's usual numbers from its latest videos, to show which ones went beyond that.
+- **[Why it blew up](bombando/metricas.py)**: tells you whether the signal comes from the content, from who posts or from who speaks. It's a clue, not proof.
+- **[Panel in the browser](bombando/painel.py)**: shows video ideas, trending videos, growth charts and tables with filters.
+- **[Topic list and limits](config.json)**: stores the topics, the names of well-known people and the search limits. It comes filled in and you can edit it.
+
+**What comes with it**
+
+- **[Done and hidden marker](bombando/marcas.py)**: keeps track of the videos you've already used or want to hide, and the mark holds in any browser.
+- **[Routine installer](deploy/instalar.sh)**: schedules the collection three times a day and keeps the panel open on your local network. Requires Linux with systemd.
+- **[Example to try out](tests/fixtures)**: includes fixed data that builds a demo panel without internet, separate from your own.
+- **[Automated tests](tests)**: check the calculations, the collection and the panel with sample data, without accessing YouTube.
+- **[Project specification (in Portuguese)](ESPEC.md)**: explains the rules and the parts of the system, so you or your AI can understand it before changing anything.
+
 ## Daily installation
 
 ```bash

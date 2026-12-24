@@ -184,6 +184,33 @@ consultas tentadas retorna 1, e sucesso parcial retorna 0. O painel mostra erros
 
 As fixtures ficam em `tests/fixtures/buscas.json` (mapa por termo de busca, com `entries`), `detalhes.json` (mapa por ID) e `canais.json` (mapa por channel_id com entries). `{"erro":"mensagem"}` simula falha; `"indisponivel":true` simula remoção. Não há fallback de fixtures para rede.
 
+## Quanto custa
+
+Nada: o guia, o kit e as ferramentas que ele usa são gratuitos. Não há assinatura, chave de API, crédito nem cobrança por uso. Você só precisa de um computador com internet, ligado na hora da coleta.
+
+- **📦 O que você usa:** Python e yt-dlp rodam no seu computador: buscam os vídeos no YouTube, guardam as views, fazem as contas e montam o painel. Não gasta IA.
+
+## O que vem no kit
+
+Este kit serve para você descobrir quais vídeos e assuntos estão crescendo no YouTube nos temas que escolher, e decidir o que gravar. Para isso, você recebe:
+
+**As peças principais**
+
+- **[Coletor de vídeos](bombando/coleta.py)**: procura no YouTube os vídeos da semana e os enviados hoje em cada assunto da sua lista.
+- **[Acompanhamento das views](bombando/detalhe.py)**: anota as views de cada vídeo por 7 dias e mede mais vezes os publicados há menos de 48 horas.
+- **[Comparação com o canal](bombando/canais.py)**: calcula o normal de views do canal, pelos últimos vídeos dele, para mostrar quem passou disso.
+- **[Por que bombou](bombando/metricas.py)**: aponta se o sinal vem do conteúdo, de quem posta ou de quem fala. É uma pista, não uma prova.
+- **[Painel no navegador](bombando/painel.py)**: mostra sugestões de pauta, vídeos em alta, gráficos de crescimento e tabelas com filtros.
+- **[Lista de assuntos e limites](config.json)**: guarda os assuntos, os nomes de pessoas conhecidas e os limites da busca. Já vem preenchida e você edita.
+
+**O que vem junto**
+
+- **[Marcador de já fiz e ocultei](bombando/marcas.py)**: registra os vídeos que você já usou ou quer esconder, e a marca vale em qualquer navegador.
+- **[Instalador da rotina](deploy/instalar.sh)**: agenda a coleta três vezes por dia e deixa o painel aberto na rede local. Pede Linux com systemd.
+- **[Exemplo para testar](tests/fixtures)**: traz dados fixos que montam um painel de demonstração sem internet, separado do seu.
+- **[Testes automáticos](tests)**: conferem as contas, a coleta e o painel com dados de exemplo, sem acessar o YouTube.
+- **[Especificação do projeto](ESPEC.md)**: explica as regras e as partes do sistema, para você ou a sua IA entender antes de mudar.
+
 ## O processo, do início ao fim
 
 1. **🧠 sessão com o Nei — escolher os nichos.** Comando: `python3 -m json.tool config.json`. Conferir nomes, buscas, limites e campos `ativo` depois de editar o arquivo.

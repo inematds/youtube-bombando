@@ -182,6 +182,33 @@ consultas intentadas devuelve 1, y el éxito parcial devuelve 0. El panel muestr
 
 Las fixtures están en `tests/fixtures/buscas.json` (mapa por término de búsqueda, con `entries`), `detalhes.json` (mapa por ID) y `canais.json` (mapa por channel_id con entries). `{"erro":"mensagem"}` simula una falla; `"indisponivel":true` simula una eliminación. No hay fallback de fixtures a la red.
 
+## Cuánto cuesta
+
+Nada: la guía, el kit y las herramientas que usa son gratis. No hay suscripción, clave de API, crédito ni cobro por uso. Solo necesitas una computadora con internet, encendida a la hora de la recolección.
+
+- **📦 Lo que usas:** Python y yt-dlp corren en tu computadora: buscan los videos en YouTube, guardan las vistas, hacen las cuentas y arman el panel. No gasta IA.
+
+## Qué incluye el kit
+
+Este kit te ayuda a descubrir qué videos y temas están creciendo en YouTube en los temas que elijas, y a decidir qué grabar. Para eso, recibes lo siguiente:
+
+**Las piezas principales**
+
+- **[Recolector de videos](bombando/coleta.py)**: busca en YouTube los videos de la semana y los subidos hoy en cada tema de tu lista.
+- **[Seguimiento de las vistas](bombando/detalhe.py)**: anota las vistas de cada video durante 7 días y mide más veces los publicados hace menos de 48 horas.
+- **[Comparación con el canal](bombando/canais.py)**: calcula lo normal de vistas del canal, según sus últimos videos, para mostrar quién lo superó.
+- **[Por qué explotó](bombando/metricas.py)**: indica si la señal viene del contenido, de quién publica o de quién habla. Es una pista, no una prueba.
+- **[Panel en el navegador](bombando/painel.py)**: muestra sugerencias de temas para grabar, videos en alza, gráficos de crecimiento y tablas con filtros.
+- **[Lista de temas y límites](config.json)**: guarda los temas, los nombres de personas conocidas y los límites de la búsqueda. Ya viene completa y tú la editas.
+
+**Lo que viene incluido**
+
+- **[Marcador de ya lo hice y oculté](bombando/marcas.py)**: registra los videos que ya usaste o quieres ocultar, y la marca vale en cualquier navegador.
+- **[Instalador de la rutina](deploy/instalar.sh)**: programa la recolección tres veces al día y deja el panel abierto en la red local. Requiere Linux con systemd.
+- **[Ejemplo para probar](tests/fixtures)**: trae datos fijos que arman un panel de demostración sin internet, separado del tuyo.
+- **[Pruebas automáticas](tests)**: revisan los cálculos, la recolección y el panel con datos de ejemplo, sin acceder a YouTube.
+- **[Especificación del proyecto (en portugués)](ESPEC.md)**: explica las reglas y las partes del sistema, para que tú o tu IA lo entiendan antes de cambiarlo.
+
 ## El proceso, de principio a fin
 
 1. **🧠 sesión con Nei — elegir los nichos.** Comando: `python3 -m json.tool config.json`. Revisar nombres, búsquedas, límites y campos `ativo` después de editar el archivo.

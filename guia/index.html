@@ -240,7 +240,7 @@
   .techzone{background:var(--bg2)}
   .caso-cta{display:flex;flex-direction:column;gap:6px;margin-top:26px;background:var(--card);border:1px solid var(--amb);border-radius:16px;padding:20px 22px;color:var(--txt)}
   .caso-cta:hover{background:var(--bg2)} .caso-cta b{font:800 1.2rem Sora,sans-serif} .caso-cta>span:last-child{color:var(--mut)}
-</style>
+/* lista do kit (D41) */.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}@media(max-width:820px){.duas{grid-template-columns:1fr}}.bloco{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;min-width:0}.lista{list-style:none;margin:0;padding:0}.lista li{padding:12px 0;border-top:1px solid var(--line)}.lista li:first-child{border-top:none}.lista strong{font-weight:600;display:block}.lista span{color:var(--mut);font-size:.97rem}</style>
 </head>
 <body>
 
@@ -281,7 +281,7 @@
 </header>
 
 <section id="resumo" class="resumo"><div class="wrap">
-  <span class="chip">Em resumo</span>
+  <span class="kicker chip">Para que serve este kit</span>
   <p>O <strong>youtube-bombando</strong> é um pequeno sistema que roda sozinho no seu computador, toda manhã. Ele procura no YouTube os vídeos da semana nos assuntos que você escolher, anota as views de cada um por 7 dias e monta um painel com o que está crescendo mais rápido. Para cada vídeo, ele compara as views com o normal do próprio canal e diz se o sinal é de <strong>conteúdo</strong>, de <strong>quem posta</strong> (canal grande) ou de <strong>quem fala</strong> (convidado). É para quem grava vídeo ou quer começar um canal. Precisa só de Python e de uma ferramenta grátis que lê o YouTube; não usa chave nem API paga.</p>
   <figure style="margin:22px 0 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000"><img src="assets/banner-grade.jpg" alt="Radar do que bomba: assuntos em alta, mais quente por nicho, gráfico de crescimento, por que bombou, furaram a bolha, às 06h, 12h e 19h" loading="lazy" style="width:100%;display:block"></figure>
 </div></section>
@@ -379,6 +379,46 @@
     <span>Painel</span>
   </div>
   <p class="sub" style="margin-top:16px">Cada vídeo é acompanhado por 7 dias desde que foi achado. A linha de base de cada canal (últimos 20 vídeos) fica guardada 7 dias. A primeira coleta completa levou cerca de 20 minutos.</p>
+</div></section>
+
+<!-- SEM-IA: É um programa local: lê páginas públicas do YouTube e faz contas simples, sem IA, chave nem API paga. -->
+<section id="quanto-custa"><style>#quanto-custa .cu-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:24px}#quanto-custa .cu-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}#quanto-custa .cu-c h3{margin:0 0 8px;font-size:1.05rem}#quanto-custa .cu-c p{margin:0;color:var(--mut)}#quanto-custa .cu-t{margin-top:24px;border:1px solid var(--line);border-radius:14px;overflow:hidden}#quanto-custa table{width:100%;min-width:0;border-collapse:collapse;margin:0}#quanto-custa th,#quanto-custa td{text-align:left;vertical-align:top;padding:12px 14px;border:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#quanto-custa tr:last-child td{border-bottom:0}#quanto-custa td:nth-child(n+3){color:var(--mut)}#quanto-custa .cu-n{margin-top:16px;color:var(--mut)}@media(max-width:640px){#quanto-custa tr:first-child{display:none}#quanto-custa tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}#quanto-custa tr:last-child{border-bottom:0}#quanto-custa td{display:block;padding:2px 0;border:0}#quanto-custa td:first-child{font-weight:700}#quanto-custa td:nth-child(n+3)::before{content:attr(data-l) ': ';font-weight:600}}#quanto-custa code{display:inline-block;max-width:100%;overflow-wrap:anywhere}</style><div class="wrap">
+<span class="kicker chip">Quanto custa</span>
+<h2>O que é grátis e o que você precisa ter</h2>
+<p class="sub">Nada: o guia, o kit e as ferramentas que ele usa são gratuitos. Não há assinatura, chave de API, crédito nem cobrança por uso. Você só precisa de um computador com internet, ligado na hora da coleta.</p>
+<div class="cu-g">
+<div class="cu-c"><h3>📦 O que você usa</h3><p>Python e yt-dlp rodam no seu computador: buscam os vídeos no YouTube, guardam as views, fazem as contas e montam o painel. Não gasta IA.</p></div>
+</div>
+<p class="cu-n">A coleta usa a sua internet e depende de o YouTube responder. Mais assuntos ou limites maiores no <code>config.json</code> deixam a rodada mais longa, mas não geram cobrança.</p>
+</div></section>
+
+<section id="kit"><div class="wrap">
+<span class="kicker chip">O que vem no kit</span>
+<h2>Tudo o que você recebe, em uma lista</h2>
+<p class="sub">Este kit serve para você descobrir quais vídeos e assuntos estão crescendo no YouTube nos temas que escolher, e decidir o que gravar. Para isso, você recebe tudo o que está na lista abaixo. É grátis e roda no seu computador, com Python e uma ferramenta grátis que lê o YouTube, sem chave nem API paga.</p>
+<div class="duas">
+<div class="bloco">
+<h3>As peças principais</h3>
+<ul class="lista sim">
+<li><div><strong>Coletor de vídeos</strong><span>procura no YouTube os vídeos da semana e os enviados hoje em cada assunto da sua lista.</span></div></li>
+<li><div><strong>Acompanhamento das views</strong><span>anota as views de cada vídeo por 7 dias e mede mais vezes os publicados há menos de 48 horas.</span></div></li>
+<li><div><strong>Comparação com o canal</strong><span>calcula o normal de views do canal, pelos últimos vídeos dele, para mostrar quem passou disso.</span></div></li>
+<li><div><strong>Por que bombou</strong><span>aponta se o sinal vem do conteúdo, de quem posta ou de quem fala. É uma pista, não uma prova.</span></div></li>
+<li><div><strong>Painel no navegador</strong><span>mostra sugestões de pauta, vídeos em alta, gráficos de crescimento e tabelas com filtros.</span></div></li>
+<li><div><strong>Lista de assuntos e limites</strong><span>guarda os assuntos, os nomes de pessoas conhecidas e os limites da busca. Já vem preenchida e você edita.</span></div></li>
+</ul>
+</div>
+<div class="bloco">
+<h3>O que vem junto</h3>
+<ul class="lista sim">
+<li><div><strong>Marcador de já fiz e ocultei</strong><span>registra os vídeos que você já usou ou quer esconder, e a marca vale em qualquer navegador.</span></div></li>
+<li><div><strong>Instalador da rotina</strong><span>agenda a coleta três vezes por dia e deixa o painel aberto na rede local. Pede Linux com systemd.</span></div></li>
+<li><div><strong>Exemplo para testar</strong><span>traz dados fixos que montam um painel de demonstração sem internet, separado do seu.</span></div></li>
+<li><div><strong>Testes automáticos</strong><span>conferem as contas, a coleta e o painel com dados de exemplo, sem acessar o YouTube.</span></div></li>
+<li><div><strong>Especificação do projeto</strong><span>explica as regras e as partes do sistema, para você ou a sua IA entender antes de mudar.</span></div></li>
+</ul>
+</div>
+</div>
 </div></section>
 
 <section id="pre"><div class="wrap">
