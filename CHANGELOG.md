@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1 — 2026-12-28
+
+- Três nichos de robótica (19 no total): “humanoides” (o antigo “robôs humanoides”, com histórico mantido e busca nova, `robô humanoide`, que traz menos ruído), “treinamento de robôs” (`how robots learn`) e “educação em robótica” (`robotics for kids`).
+
 ## 1.11.1 — 2026-12-22
 
 - “Já fiz” gravado no servidor: `python3 -m bombando.marcas feito <id> --projeto <slug> --url <guia>` (também `oculto`, `tirar`, `listar`) grava em `dados/marcas.json` e regenera o painel. A marca vale em qualquer navegador, tira a pauta das Sugestões e mostra o projeto na aba “Já fiz”. A marca do navegador continua vencendo.

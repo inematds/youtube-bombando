@@ -447,7 +447,7 @@
 
   <div class="step"><div class="b">1</div><div>
     <h3>Test without internet</h3>
-    <p>The tests and a run with sample data, without touching YouTube. The test panel goes to <code>dados/teste/painel/</code>. The expected ending is <code>rodada ok: 7 nichos, 3 novos, 2 fotos, 1 erros</code>: that 1 error is on purpose (a sample private video).</p>
+    <p>The tests and a run with sample data, without touching YouTube. The test panel goes to <code>dados/teste/painel/</code>. The expected ending is <code>rodada ok: 19 nichos, 3 novos, 2 fotos, 1 erros</code>: that 1 error is on purpose (a sample private video).</p>
     <pre><span class="k">python3 -m unittest discover -s tests</span>
 <span class="k">python3 bombando/rodada.py --fixtures tests/fixtures</span>
 <span class="c"># open dados/teste/painel/index.html in your browser</span></pre>
@@ -455,7 +455,7 @@
 
   <div class="step"><div class="b">2</div><div>
     <h3>Choose your topics</h3>
-    <p>Edit <code>config.json</code>. Each topic has a name, the search term and whether it's active. The <code>"nichos"</code> list comes with 7 AI topics: replace them with yours or set <code>"ativo": false</code> on the ones you don't want. Comma between items, none after the last one; leave the rest of the file as it is.</p>
+    <p>Edit <code>config.json</code>. Each topic has a name, the search term and whether it's active. The <code>"nichos"</code> list comes with 19 AI and robotics topics: replace them with yours or set <code>"ativo": false</code> on the ones you don't want. Comma between items, none after the last one; leave the rest of the file as it is.</p>
     <pre>{
   <span class="s">"nichos"</span>: [
     { <span class="s">"nome"</span>: <span class="s">"easy recipes"</span>, <span class="s">"busca"</span>: <span class="s">"easy recipe"</span>, <span class="s">"ativo"</span>: true },

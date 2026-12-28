@@ -46,8 +46,18 @@
       "ativo": true
     },
     {
-      "nome": "robôs humanoides",
-      "busca": "robôs humanoides inteligência artificial demonstração",
+      "nome": "humanoides",
+      "busca": "robô humanoide",
+      "ativo": true
+    },
+    {
+      "nome": "treinamento de robôs",
+      "busca": "how robots learn",
+      "ativo": true
+    },
+    {
+      "nome": "educação em robótica",
+      "busca": "robotics for kids",
       "ativo": true
     },
     {

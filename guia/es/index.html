@@ -446,7 +446,7 @@
 
   <div class="step"><div class="b">1</div><div>
     <h3>Prueba sin internet</h3>
-    <p>Las pruebas y una ronda con datos de ejemplo, sin tocar YouTube. El panel de prueba va a <code>dados/teste/painel/</code>. El final esperado es <code>rodada ok: 7 nichos, 3 novos, 2 fotos, 1 erros</code>: ese 1 error es a propósito (un video privado de ejemplo).</p>
+    <p>Las pruebas y una ronda con datos de ejemplo, sin tocar YouTube. El panel de prueba va a <code>dados/teste/painel/</code>. El final esperado es <code>rodada ok: 19 nichos, 3 novos, 2 fotos, 1 erros</code>: ese 1 error es a propósito (un video privado de ejemplo).</p>
     <pre><span class="k">python3 -m unittest discover -s tests</span>
 <span class="k">python3 bombando/rodada.py --fixtures tests/fixtures</span>
 <span class="c"># abre dados/teste/painel/index.html en el navegador</span></pre>
@@ -454,7 +454,7 @@
 
   <div class="step"><div class="b">2</div><div>
     <h3>Elige tus temas</h3>
-    <p>Edita <code>config.json</code>. Cada tema tiene un nombre, el término de búsqueda y si está activo. La lista <code>"nichos"</code> ya trae 7 temas de IA: cámbialos por los tuyos o pon <code>"ativo": false</code> en los que no quieras. Coma entre los ítems, ninguna después del último; el resto del archivo queda igual.</p>
+    <p>Edita <code>config.json</code>. Cada tema tiene un nombre, el término de búsqueda y si está activo. La lista <code>"nichos"</code> ya trae 19 temas de IA y robótica: cámbialos por los tuyos o pon <code>"ativo": false</code> en los que no quieras. Coma entre los ítems, ninguna después del último; el resto del archivo queda igual.</p>
     <pre>{
   <span class="s">"nichos"</span>: [
     { <span class="s">"nome"</span>: <span class="s">"recetas fáciles"</span>, <span class="s">"busca"</span>: <span class="s">"receta fácil"</span>, <span class="s">"ativo"</span>: true },

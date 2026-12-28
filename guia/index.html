@@ -447,7 +447,7 @@
 
   <div class="step"><div class="b">1</div><div>
     <h3>Teste sem internet</h3>
-    <p>Os testes e uma rodada com dados de exemplo, sem tocar no YouTube. O painel de teste vai para <code>dados/teste/painel/</code>. O fim esperado é <code>rodada ok: 7 nichos, 3 novos, 2 fotos, 1 erros</code>: esse 1 erro é de propósito (um vídeo privado de exemplo).</p>
+    <p>Os testes e uma rodada com dados de exemplo, sem tocar no YouTube. O painel de teste vai para <code>dados/teste/painel/</code>. O fim esperado é <code>rodada ok: 19 nichos, 3 novos, 2 fotos, 1 erros</code>: esse 1 erro é de propósito (um vídeo privado de exemplo).</p>
     <pre><span class="k">python3 -m unittest discover -s tests</span>
 <span class="k">python3 bombando/rodada.py --fixtures tests/fixtures</span>
 <span class="c"># abra dados/teste/painel/index.html no navegador</span></pre>
@@ -455,7 +455,7 @@
 
   <div class="step"><div class="b">2</div><div>
     <h3>Escolha os seus assuntos</h3>
-    <p>Edite <code>config.json</code>. Cada assunto tem um nome, o termo de busca e se está ativo. A lista <code>"nichos"</code> já vem com 7 assuntos de IA: troque-os pelos seus ou marque <code>"ativo": false</code> nos que não quiser. Vírgula entre os itens, nenhuma depois do último; o resto do arquivo fica como está.</p>
+    <p>Edite <code>config.json</code>. Cada assunto tem um nome, o termo de busca e se está ativo. A lista <code>"nichos"</code> já vem com 19 assuntos de IA e robótica: troque-os pelos seus ou marque <code>"ativo": false</code> nos que não quiser. Vírgula entre os itens, nenhuma depois do último; o resto do arquivo fica como está.</p>
     <pre>{
   <span class="s">"nichos"</span>: [
     { <span class="s">"nome"</span>: <span class="s">"receitas fáceis"</span>, <span class="s">"busca"</span>: <span class="s">"receita fácil"</span>, <span class="s">"ativo"</span>: true },

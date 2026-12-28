@@ -48,7 +48,7 @@ class RodadaTest(unittest.TestCase):
     def test_rodada_inteira_indisponivel_e_idempotencia(self):
         codigo, saida = self.rodar()
         self.assertEqual(codigo, 0, saida)
-        self.assertIn('rodada ok: 17 nichos, 3 novos, 2 fotos, 1 erros', saida)
+        self.assertIn('rodada ok: 19 nichos, 3 novos, 2 fotos, 1 erros', saida)
         pagina = (self.raiz / 'painel/index.html').read_text()
         self.assertIn('Agentes de IA automatizam tarefas', pagina)
         self.assertIn('function grafico', pagina)
@@ -86,7 +86,7 @@ class RodadaTest(unittest.TestCase):
     def test_falha_parcial_e_falha_total(self):
         self.alterar_fixture('buscas.json', lambda d: d.update({'chatgpt': {'erro': 'timeout'}}))
         self.assertEqual(self.rodar()[0], 0)
-        self.assertEqual(self.dados()['rodada']['nichos'], 16)
+        self.assertEqual(self.dados()['rodada']['nichos'], 18)
         self.alterar_fixture('buscas.json', lambda d: d.update({k: {'erro': 'timeout'} for k in d}))
         self.assertEqual(self.rodar()[0], 1)
         self.assertEqual(self.dados()['rodada']['nichos'], 0)
